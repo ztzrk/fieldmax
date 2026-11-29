@@ -74,7 +74,7 @@ export function FieldBookingSidebar({
                     <div className="p-5 sm:p-6 border-b border-border/70 bg-muted/25 space-y-3">
                         <div className="space-y-1">
                             <p className="text-xs font-medium text-muted-foreground">
-                                {hasPriceSpread ? "Mulai dari" : "Harga sewa"}
+                                {hasPriceSpread ? "Mulai dari" : "Tarif dasar"}
                             </p>
                             <div className="flex items-baseline gap-1.5">
                                 <span className="text-3xl font-bold tracking-tight text-foreground tabular-nums">

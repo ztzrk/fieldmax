@@ -2,25 +2,25 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Flame, SlidersHorizontal } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import {
-    Carousel,
-    CarouselContent,
-    CarouselItem,
-    CarouselNext,
-    CarouselPrevious,
-} from "@/components/ui/carousel";
 import { FieldCard } from "@/components/fields/FieldCard";
 import { FieldCardSkeleton } from "@/components/fields/FieldCardSkeleton";
 import { useGetPublicFields } from "@/hooks/useFields";
 import { SportType } from "@/lib/schema/sportType.schema";
+import { cn } from "@/lib/utils";
 import { FieldResponseSchema } from "@fieldmax/shared";
 
 interface ExploreFieldsSectionProps {
     sportTypes?: SportType[];
 }
 
+/**
+ * ExploreFieldsSection Component
+ *
+ * Interactive catalog preview allowing visitors to filter fields by sport
+ * category and sort by base rate without leaving the home page.
+ */
 export function ExploreFieldsSection({
     sportTypes = [],
 }: ExploreFieldsSectionProps) {
@@ -33,7 +33,7 @@ export function ExploreFieldsSection({
 
     const { data: fieldsData, isLoading } = useGetPublicFields(
         1,
-        15,
+        8,
         undefined,
         false,
         selectedSportType,
@@ -44,142 +44,104 @@ export function ExploreFieldsSection({
     const fields = (fieldsData?.data || []) as FieldResponseSchema[];
 
     return (
-        <section className="w-full py-10 bg-background border-t border-border/40">
+        <section className="w-full py-10 md:py-12 bg-background">
             <div className="w-full max-w-[1400px] mx-auto px-4 md:px-6 space-y-6">
-                {/* Marketplace Header + Sort Controls */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                    <div className="flex items-center gap-2.5">
-                        <div className="h-9 w-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-                            <Flame className="h-5 w-5" />
-                        </div>
-                        <div>
-                            <h2 className="text-2xl font-bold tracking-tight">
-                                Jelajahi Lapangan Pilihan
-                            </h2>
-                            <p className="text-sm text-muted-foreground">
-                                Pilih cabang olahraga dan langsung pesan jadwal
-                                bermain Anda.
-                            </p>
-                        </div>
+                {/* Header + Single-Row Sort Controls */}
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                    <div className="space-y-1">
+                        <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                            Jelajahi Lapangan
+                        </h2>
+                        <p className="text-sm text-muted-foreground">
+                            Saring berdasarkan cabang olahraga dan tarif dasar.
+                        </p>
                     </div>
 
-                    <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs text-muted-foreground inline-flex items-center gap-1 mr-1">
-                            <SlidersHorizontal className="h-3.5 w-3.5" />
-                            Urutkan:
-                        </span>
-                        <Button
-                            size="sm"
-                            variant={
-                                sortOrder === undefined ? "default" : "outline"
-                            }
-                            className="h-8 rounded-full text-xs"
-                            onClick={() => setSortOrder(undefined)}
-                        >
-                            Rekomendasi
-                        </Button>
-                        <Button
-                            size="sm"
-                            variant={sortOrder === "asc" ? "default" : "outline"}
-                            className="h-8 rounded-full text-xs"
-                            onClick={() => setSortOrder("asc")}
-                        >
-                            Harga Termurah
-                        </Button>
-                        <Button
-                            size="sm"
-                            variant={
-                                sortOrder === "desc" ? "default" : "outline"
-                            }
-                            className="h-8 rounded-full text-xs"
-                            onClick={() => setSortOrder("desc")}
-                        >
-                            Harga Tertinggi
-                        </Button>
+                    <div className="inline-flex items-center rounded-xl border border-border bg-muted/40 p-1 self-start sm:self-auto">
+                        {[
+                            { label: "Rekomendasi", value: undefined },
+                            { label: "Termurah", value: "asc" as const },
+                            { label: "Tertinggi", value: "desc" as const },
+                        ].map((option) => {
+                            const active = sortOrder === option.value;
+                            return (
+                                <button
+                                    key={option.label}
+                                    type="button"
+                                    onClick={() => setSortOrder(option.value)}
+                                    className={cn(
+                                        "rounded-lg px-3 py-1.5 text-xs font-medium transition-all",
+                                        active
+                                            ? "bg-card text-foreground shadow-xs"
+                                            : "text-muted-foreground hover:text-foreground"
+                                    )}
+                                >
+                                    {option.label}
+                                </button>
+                            );
+                        })}
                     </div>
                 </div>
 
-                {/* Category Filter Carousel (Shopee/Tokopedia style) */}
-                <div className="px-10">
-                    <Carousel
-                        opts={{
-                            align: "start",
-                            dragFree: true,
-                        }}
-                        className="w-full"
+                {/* Clean Horizontal Scrollable Category Filter */}
+                <div className="flex items-center gap-2 overflow-x-auto custom-scrollbar pb-2">
+                    <button
+                        type="button"
+                        onClick={() => setSelectedSportType(undefined)}
+                        className={cn(
+                            "shrink-0 rounded-full px-4 py-1.5 text-xs font-medium border transition-colors",
+                            selectedSportType === undefined
+                                ? "border-primary bg-primary text-primary-foreground"
+                                : "border-border bg-card text-muted-foreground hover:text-foreground hover:border-primary/40"
+                        )}
                     >
-                        <CarouselContent className="-ml-2">
-                            <CarouselItem className="basis-auto pl-2">
-                                <Button
-                                    size="sm"
-                                    variant={
-                                        selectedSportType === undefined
-                                            ? "default"
-                                            : "secondary"
-                                    }
-                                    className="rounded-full h-8 px-4 text-xs font-medium"
-                                    onClick={() =>
-                                        setSelectedSportType(undefined)
-                                    }
-                                >
-                                    Semua Olahraga
-                                </Button>
-                            </CarouselItem>
-                            {sportTypes.map((type) => (
-                                <CarouselItem
-                                    key={type.id}
-                                    className="basis-auto pl-2"
-                                >
-                                    <Button
-                                        size="sm"
-                                        variant={
-                                            selectedSportType === type.id
-                                                ? "default"
-                                                : "secondary"
-                                        }
-                                        className="rounded-full h-8 px-4 text-xs font-medium"
-                                        onClick={() =>
-                                            setSelectedSportType(type.id)
-                                        }
-                                    >
-                                        {type.name}
-                                    </Button>
-                                </CarouselItem>
-                            ))}
-                        </CarouselContent>
-                        <CarouselPrevious className="-left-9 h-8 w-8" />
-                        <CarouselNext className="-right-9 h-8 w-8" />
-                    </Carousel>
+                        Semua Olahraga
+                    </button>
+                    {sportTypes.map((type) => (
+                        <button
+                            key={type.id}
+                            type="button"
+                            onClick={() => setSelectedSportType(type.id)}
+                            className={cn(
+                                "shrink-0 rounded-full px-4 py-1.5 text-xs font-medium border transition-colors",
+                                selectedSportType === type.id
+                                    ? "border-primary bg-primary text-primary-foreground"
+                                    : "border-border bg-card text-muted-foreground hover:text-foreground hover:border-primary/40"
+                            )}
+                        >
+                            {type.name}
+                        </button>
+                    ))}
                 </div>
 
-                {/* Dense Marketplace Grid */}
+                {/* 4-Column Field Grid */}
                 {isLoading ? (
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                        {[...Array(10)].map((_, i) => (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                        {[...Array(8)].map((_, i) => (
                             <FieldCardSkeleton key={i} />
                         ))}
                     </div>
                 ) : fields.length > 0 ? (
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
                         {fields.map((field) => (
                             <FieldCard key={field.id} field={field} />
                         ))}
                     </div>
                 ) : (
-                    <div className="text-center py-14 rounded-2xl border border-dashed bg-muted/20 text-muted-foreground">
-                        <p className="font-medium">
-                            Belum ada lapangan untuk kategori ini.
+                    <div className="text-center py-14 rounded-2xl border border-dashed border-border bg-muted/20 text-muted-foreground">
+                        <p className="text-sm font-medium">
+                            Belum ada lapangan tersedia untuk cabang olahraga
+                            ini.
                         </p>
                     </div>
                 )}
 
-                {/* Browse All CTA */}
                 <div className="flex justify-center pt-2">
                     <Button
                         variant="outline"
                         size="lg"
                         asChild
-                        className="rounded-full px-8 gap-2 group"
+                        className="rounded-xl px-7 gap-2 group font-medium"
                     >
                         <Link
                             href={
@@ -189,7 +151,7 @@ export function ExploreFieldsSection({
                             }
                         >
                             Lihat Semua Lapangan
-                            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
                         </Link>
                     </Button>
                 </div>

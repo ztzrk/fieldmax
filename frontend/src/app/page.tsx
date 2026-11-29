@@ -1,11 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { useGetAllFields } from "@/hooks/useFields";
 import { useGetHomeData } from "@/hooks/useHome";
 import { useDebounce } from "@/hooks/useDebounce";
 import { FieldCardSkeleton } from "@/components/fields/FieldCardSkeleton";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useState } from "react";
 
 import { HeroSection } from "./(home)/components/HeroSection";
 import { FeaturedFields } from "./(home)/components/FeaturedFields";
@@ -16,17 +16,15 @@ import { RenterCTA } from "./(home)/components/RenterCTA";
 /**
  * Home Component
  *
- * Landing page for the application. Displays hero section with search,
- * featured fields and venues carousels, and value proposition sections.
+ * Landing page displaying hero search with live showcase, featured fields,
+ * popular venues, interactive catalog preview, and partner CTA.
  */
 export default function Home() {
     const [search, setSearch] = useState("");
     const debouncedSearch = useDebounce(search, 300);
 
-    // Consolidated data fetch
     const { data: homeData, isLoading: isHomeLoading } = useGetHomeData();
 
-    // Specialized hook for search suggestions only (triggered by user input)
     const { data: suggestions, isLoading: isSuggestionsLoading } =
         useGetAllFields(
             1,
@@ -41,50 +39,49 @@ export default function Home() {
         (search !== debouncedSearch && search.length > 0);
 
     return (
-        <div className="flex min-h-screen flex-col bg-background">
-            <main className="flex-1 flex flex-col bg-background">
-                <HeroSection
-                    sportTypes={homeData?.sportTypes}
-                    suggestions={suggestions?.data}
-                    searchValue={search}
-                    onSearchChange={setSearch}
-                    isSearching={isSearching}
-                />
+        <div className="flex flex-col bg-background">
+            <HeroSection
+                sportTypes={homeData?.sportTypes}
+                featuredFields={homeData?.featuredFields}
+                statistics={homeData?.statistics}
+                suggestions={suggestions?.data}
+                searchValue={search}
+                onSearchChange={setSearch}
+                isSearching={isSearching}
+                isHomeLoading={isHomeLoading}
+            />
 
-                {isHomeLoading ? (
-                    <section className="w-full py-24 bg-background">
-                        <div className="w-full max-w-[1400px] mx-auto px-4 md:px-6 py-6">
-                            <div className="flex items-center justify-between mb-12">
-                                <div className="space-y-2 w-full min-w-0">
-                                    <Skeleton className="h-8 w-full max-w-64 rounded" />
-                                    <Skeleton className="h-4 w-full max-w-96 rounded" />
-                                </div>
-                            </div>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                                {[...Array(4)].map((_, i) => (
-                                    <FieldCardSkeleton key={i} />
-                                ))}
-                            </div>
+            {isHomeLoading ? (
+                <section className="w-full py-12 bg-background">
+                    <div className="w-full max-w-[1400px] mx-auto px-4 md:px-6 space-y-6">
+                        <div className="space-y-2">
+                            <Skeleton className="h-7 w-64 rounded" />
+                            <Skeleton className="h-4 w-80 max-w-full rounded" />
                         </div>
-                    </section>
-                ) : (
-                    <>
-                        <FeaturedFields
-                            fields={homeData?.featuredFields || []}
-                        />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                            {[...Array(4)].map((_, i) => (
+                                <FieldCardSkeleton key={i} />
+                            ))}
+                        </div>
+                    </div>
+                </section>
+            ) : (
+                <>
+                    <FeaturedFields
+                        fields={homeData?.featuredFields || []}
+                    />
 
-                        <FeaturedVenues
-                            venues={homeData?.featuredVenues || []}
-                        />
+                    <FeaturedVenues
+                        venues={homeData?.featuredVenues || []}
+                    />
 
-                        <ExploreFieldsSection
-                            sportTypes={homeData?.sportTypes || []}
-                        />
+                    <ExploreFieldsSection
+                        sportTypes={homeData?.sportTypes || []}
+                    />
 
-                        <RenterCTA />
-                    </>
-                )}
-            </main>
+                    <RenterCTA />
+                </>
+            )}
         </div>
     );
 }

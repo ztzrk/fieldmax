@@ -18,13 +18,14 @@ import {
     Trophy,
     X,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 
 /**
  * Navbar Component
  *
- * Marketplace-style navigation bar featuring prominent brand logo,
- * high-contrast navigation pills, integrated global field search,
- * role-based shortcuts, and responsive mobile drawer.
+ * Clean, modern navigation header aligned with the 1400px page grid,
+ * featuring crisp bottom-indicator nav links, contextual quick-search
+ * on non-home routes, role shortcuts, and a responsive mobile drawer.
  */
 export function Navbar() {
     const { user, isLoading: isAuthLoading } = useAuth();
@@ -101,16 +102,16 @@ export function Navbar() {
     };
 
     return (
-        <header className="sticky top-0 z-40 w-full border-t-2 border-t-primary border-b border-border bg-card/95 backdrop-blur-md supports-[backdrop-filter]:bg-card/85 shadow-xs">
-            <div className="container mx-auto max-w-7xl flex h-16 items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
-                {/* Left: Logo & High-Contrast Nav Pills */}
-                <div className="flex items-center gap-4 lg:gap-6 shrink-0">
+        <header className="sticky top-0 z-40 w-full border-b border-border/70 bg-background/85 backdrop-blur-xl supports-[backdrop-filter]:bg-background/75">
+            <div className="mx-auto flex h-16 w-full max-w-[1400px] items-center justify-between gap-4 px-4 md:px-6">
+                {/* Left: Brand & Clean Editorial Navigation */}
+                <div className="flex h-full items-center gap-5 lg:gap-6 min-w-0">
                     <Link
                         href="/"
-                        className="flex items-center shrink-0 group"
+                        className="flex items-center shrink-0 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
                         onClick={() => setMobileMenuOpen(false)}
                     >
-                        <div className="relative h-14 w-32 sm:h-16 sm:w-36 transition-transform duration-200 group-hover:scale-[1.03]">
+                        <div className="relative h-10 w-28 sm:h-11 sm:w-32 transition-transform duration-200 group-hover:scale-[1.02]">
                             <Image
                                 src="/logo.svg"
                                 alt="FieldMax Logo"
@@ -121,102 +122,111 @@ export function Navbar() {
                         </div>
                     </Link>
 
-                    <nav className="hidden md:flex items-center gap-1 rounded-full bg-background p-1 border border-border shadow-2xs">
-                        {navItems.map((item) => {
-                            const Icon = item.icon;
-                            return (
-                                <Link
-                                    key={item.href}
-                                    href={item.href}
-                                    className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-all ${
-                                        item.active
-                                            ? "bg-primary text-primary-foreground shadow-xs"
-                                            : "text-foreground/75 hover:text-foreground hover:bg-card"
-                                    }`}
-                                >
-                                    <Icon className="h-3.5 w-3.5" />
-                                    {item.label}
-                                </Link>
-                            );
-                        })}
+                    <div className="hidden md:block h-5 w-px bg-border/80 shrink-0" />
+
+                    <nav
+                        aria-label="Navigasi utama"
+                        className="hidden md:flex h-full items-center gap-1"
+                    >
+                        {navItems.map((item) => (
+                            <Link
+                                key={item.href}
+                                href={item.href}
+                                className={cn(
+                                    "relative flex h-full items-center px-3 text-sm font-medium transition-colors whitespace-nowrap",
+                                    item.active
+                                        ? "text-foreground font-semibold"
+                                        : "text-muted-foreground hover:text-foreground"
+                                )}
+                            >
+                                <span>{item.label}</span>
+                                {item.active && (
+                                    <span
+                                        aria-hidden="true"
+                                        className="absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-primary"
+                                    />
+                                )}
+                            </Link>
+                        ))}
                     </nav>
                 </div>
 
-                {/* Center: Marketplace Quick-Search (Desktop lg+) */}
-                <form
-                    onSubmit={handleSearch}
-                    className="hidden lg:flex flex-1 max-w-xs xl:max-w-sm items-center rounded-full bg-background border border-input pl-3.5 pr-1 py-1 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 transition-all"
-                >
-                    <Search className="h-4 w-4 text-muted-foreground shrink-0 mr-2" />
-                    <input
-                        type="text"
-                        aria-label="Cari lapangan olahraga"
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                        placeholder="Cari lapangan olahraga..."
-                        className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
-                    />
-                    <Button
-                        type="submit"
-                        size="sm"
-                        className="h-7 rounded-full px-3 text-xs shrink-0"
-                    >
-                        Cari
-                    </Button>
-                </form>
+                {/* Right: Contextual Search, Dashboard, Auth / User Menu */}
+                <div className="flex items-center gap-2.5 shrink-0">
+                    {pathname !== "/" && (
+                        <form
+                            onSubmit={handleSearch}
+                            className="hidden lg:flex w-60 xl:w-72 h-9 items-center gap-2 rounded-xl border border-border bg-muted/40 px-3 focus-within:bg-background focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/15 transition-all"
+                        >
+                            <Search className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                            <input
+                                type="text"
+                                aria-label="Cari lapangan olahraga"
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                placeholder="Cari lapangan..."
+                                className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
+                            />
+                            {searchQuery.trim().length > 0 && (
+                                <button
+                                    type="submit"
+                                    className="text-xs font-semibold text-primary hover:underline shrink-0"
+                                >
+                                    Cari
+                                </button>
+                            )}
+                        </form>
+                    )}
 
-                {/* Right: Dashboard / Auth / UserNav / Mobile Toggle */}
-                <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
                     {dashboardHref && (
                         <Button
                             variant="outline"
                             size="sm"
                             asChild
-                            className="hidden sm:inline-flex rounded-full gap-1.5 border-primary/30 bg-primary/5 text-primary hover:bg-primary/15 hover:text-primary"
+                            className="hidden sm:inline-flex h-9 rounded-xl gap-1.5 border-border bg-card hover:bg-muted/60 text-foreground"
                         >
                             <Link href={dashboardHref}>
-                                <LayoutDashboard className="h-3.5 w-3.5" />
+                                <LayoutDashboard className="h-3.5 w-3.5 text-primary" />
                                 Dashboard
                             </Link>
                         </Button>
                     )}
 
                     {isAuthLoading ? (
-                        <div className="w-24 h-9 bg-muted animate-pulse rounded-full" />
+                        <div className="h-9 w-24 animate-pulse rounded-xl bg-muted" />
                     ) : user ? (
                         <UserNav />
                     ) : (
                         <div className="hidden sm:flex items-center gap-2">
                             <Button
-                                variant="outline"
+                                variant="ghost"
                                 size="sm"
                                 asChild
-                                className="rounded-full px-4 bg-background"
+                                className="h-9 rounded-xl px-3.5 text-sm font-medium text-muted-foreground hover:text-foreground"
                             >
                                 <Link href="/login">Masuk</Link>
                             </Button>
                             <Button
                                 size="sm"
                                 asChild
-                                className="rounded-full px-5 shadow-xs"
+                                className="h-9 rounded-xl px-4 text-sm font-semibold"
                             >
                                 <Link href="/register">Daftar</Link>
                             </Button>
                         </div>
                     )}
 
-                    {/* Mobile Menu Toggle */}
                     <Button
                         variant="outline"
                         size="icon"
-                        className="md:hidden rounded-full bg-background"
+                        className="md:hidden h-9 w-9 rounded-xl bg-card"
                         onClick={() => setMobileMenuOpen((prev) => !prev)}
                         aria-label={mobileMenuOpen ? "Tutup menu" : "Buka menu"}
                     >
                         {mobileMenuOpen ? (
-                            <X className="h-5 w-5" />
+                            <X className="h-4 w-4" />
                         ) : (
-                            <Menu className="h-5 w-5" />
+                            <Menu className="h-4 w-4" />
                         )}
                     </Button>
                 </div>
@@ -225,28 +235,29 @@ export function Navbar() {
             {/* Mobile Drawer Menu */}
             {mobileMenuOpen && (
                 <div className="md:hidden border-t border-border bg-card px-4 py-4 space-y-3 shadow-md">
-                    {/* Mobile Search */}
-                    <form
-                        onSubmit={handleSearch}
-                        className="flex items-center rounded-full bg-background border border-input pl-3.5 pr-1 py-1 focus-within:border-primary"
-                    >
-                        <Search className="h-4 w-4 text-muted-foreground shrink-0 mr-2" />
-                        <input
-                            type="text"
-                            aria-label="Cari lapangan olahraga"
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Cari lapangan olahraga..."
-                            className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
-                        />
-                        <Button
-                            type="submit"
-                            size="sm"
-                            className="h-7 rounded-full px-3 text-xs shrink-0"
+                    {pathname !== "/" && (
+                        <form
+                            onSubmit={handleSearch}
+                            className="flex h-10 items-center gap-2 rounded-xl border border-input bg-background px-3 focus-within:border-primary"
                         >
-                            Cari
-                        </Button>
-                    </form>
+                            <Search className="h-4 w-4 text-muted-foreground shrink-0" />
+                            <input
+                                type="text"
+                                aria-label="Cari lapangan olahraga"
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                placeholder="Cari lapangan..."
+                                className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
+                            />
+                            <Button
+                                type="submit"
+                                size="sm"
+                                className="h-7 rounded-lg px-3 text-xs shrink-0"
+                            >
+                                Cari
+                            </Button>
+                        </form>
+                    )}
 
                     <nav className="flex flex-col gap-1">
                         {navItems.map((item) => {
@@ -256,11 +267,12 @@ export function Navbar() {
                                     key={item.href}
                                     href={item.href}
                                     onClick={() => setMobileMenuOpen(false)}
-                                    className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors ${
+                                    className={cn(
+                                        "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-colors",
                                         item.active
-                                            ? "bg-primary text-primary-foreground"
-                                            : "text-foreground hover:bg-background"
-                                    }`}
+                                            ? "bg-primary/10 text-primary font-semibold"
+                                            : "text-foreground hover:bg-muted/60"
+                                    )}
                                 >
                                     <Icon className="h-4 w-4" />
                                     {item.label}
@@ -284,7 +296,7 @@ export function Navbar() {
                             <Button
                                 variant="outline"
                                 asChild
-                                className="w-full rounded-full"
+                                className="w-full rounded-xl"
                             >
                                 <Link
                                     href="/login"
@@ -293,7 +305,7 @@ export function Navbar() {
                                     Masuk
                                 </Link>
                             </Button>
-                            <Button asChild className="w-full rounded-full">
+                            <Button asChild className="w-full rounded-xl">
                                 <Link
                                     href="/register"
                                     onClick={() => setMobileMenuOpen(false)}

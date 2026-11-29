@@ -63,13 +63,13 @@ export function UserNav() {
             <DropdownMenuTrigger asChild>
                 <Button
                     variant="ghost"
-                    className="relative h-9 rounded-full pl-1 pr-2.5 gap-2 border border-border/70 bg-background/70 hover:bg-muted/80"
+                    className="relative h-9 rounded-xl pl-1.5 pr-2.5 gap-2 border border-border/70 bg-card/70 hover:bg-muted/70"
                 >
-                    <Avatar className="h-7 w-7">
+                    <Avatar className="h-6 w-6 rounded-lg">
                         {user.profilePictureUrl ? (
                             <AvatarImage src={user.profilePictureUrl} />
                         ) : (
-                            <AvatarFallback className="bg-primary/15 text-primary text-xs font-semibold">
+                            <AvatarFallback className="rounded-lg bg-primary/15 text-primary text-xs font-semibold">
                                 {initials}
                             </AvatarFallback>
                         )}
