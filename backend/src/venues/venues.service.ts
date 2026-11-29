@@ -4,6 +4,7 @@ import { CreateVenue, UpdateVenue } from "../schemas/venues.schema";
 import imagekit from "../lib/imagekit";
 import { Pagination } from "../schemas/pagination.schema";
 import { ConflictError, CustomError, ForbiddenError, NotFoundError, ValidationError } from "../utils/errors";
+import { hhmmToMinutes, minutesToPrismaTime } from "../utils/bookingSchedule";
 
 export class VenuesService {
     private buildOrderBy(
@@ -355,29 +356,32 @@ export class VenuesService {
         }
 
         const { schedules, ...venueData } = data;
+        const uniqueSchedules = schedules
+            ? Array.from(
+                  new Map(schedules.map((s) => [s.dayOfWeek, s])).values()
+              )
+            : undefined;
 
         const newVenue = await prisma.venue.create({
             data: {
                 ...venueData,
-                schedules: schedules
+                schedules: uniqueSchedules
                     ? {
-                          create: schedules.map((schedule) => ({
-                              dayOfWeek: schedule.dayOfWeek,
-                              openTime: new Date(
-                                  `1970-01-01T${
-                                      schedule.openTime.length === 5
-                                          ? schedule.openTime + ":00"
-                                          : schedule.openTime
-                                  }.000Z`,
-                              ),
-                              closeTime: new Date(
-                                  `1970-01-01T${
-                                      schedule.closeTime.length === 5
-                                          ? schedule.closeTime + ":00"
-                                          : schedule.closeTime
-                                  }.000Z`,
-                              ),
-                          })),
+                          create: uniqueSchedules.map((schedule) => {
+                              const openMinute = hhmmToMinutes(
+                                  schedule.openTime
+                              );
+                              const closeMinute = hhmmToMinutes(
+                                  schedule.closeTime
+                              );
+                              return {
+                                  dayOfWeek: schedule.dayOfWeek,
+                                  openMinute,
+                                  closeMinute,
+                                  openTime: minutesToPrismaTime(openMinute),
+                                  closeTime: minutesToPrismaTime(closeMinute),
+                              };
+                          }),
                       }
                     : undefined,
             },
@@ -400,31 +404,30 @@ export class VenuesService {
 
     public async update(id: string, data: UpdateVenue) {
         const { schedules, ...venueData } = data;
+        const uniqueSchedules = schedules
+            ? Array.from(
+                  new Map(schedules.map((s) => [s.dayOfWeek, s])).values()
+              )
+            : undefined;
 
         const updatedVenue = await prisma.$transaction(async (tx) => {
-            if (schedules) {
+            if (uniqueSchedules) {
                 await tx.venueSchedule.deleteMany({
                     where: { venueId: id },
                 });
                 await tx.venueSchedule.createMany({
-                    data: schedules.map((schedule) => ({
-                        venueId: id,
-                        dayOfWeek: schedule.dayOfWeek,
-                        openTime: new Date(
-                            `1970-01-01T${
-                                schedule.openTime.length === 5
-                                    ? schedule.openTime + ":00"
-                                    : schedule.openTime
-                            }.000Z`,
-                        ),
-                        closeTime: new Date(
-                            `1970-01-01T${
-                                schedule.closeTime.length === 5
-                                    ? schedule.closeTime + ":00"
-                                    : schedule.closeTime
-                            }.000Z`,
-                        ),
-                    })),
+                    data: uniqueSchedules.map((schedule) => {
+                        const openMinute = hhmmToMinutes(schedule.openTime);
+                        const closeMinute = hhmmToMinutes(schedule.closeTime);
+                        return {
+                            venueId: id,
+                            dayOfWeek: schedule.dayOfWeek,
+                            openMinute,
+                            closeMinute,
+                            openTime: minutesToPrismaTime(openMinute),
+                            closeTime: minutesToPrismaTime(closeMinute),
+                        };
+                    }),
                 });
             }
 

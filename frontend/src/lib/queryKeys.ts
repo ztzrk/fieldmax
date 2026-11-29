@@ -76,13 +76,15 @@ export const queryKeys = {
         availability: (
             fieldId: string,
             date: string,
-            excludeBookingId?: string
+            excludeBookingId?: string,
+            includeMeta?: boolean
         ) =>
             [
                 "field-availability",
                 fieldId,
                 date,
                 excludeBookingId ?? null,
+                includeMeta ?? false,
             ] as const,
         renterReschedules: (params?: {
             page?: number;

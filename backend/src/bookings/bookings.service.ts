@@ -13,8 +13,10 @@ import {
     ValidationError,
 } from "../utils/errors";
 import {
+    calculateSlotPricing,
     combineBookingDateAndTime,
     formatPrismaTimeHM,
+    getMinutesFromTimeDate,
     MAX_RESCHEDULES_PER_BOOKING,
     MIN_RESCHEDULE_LEAD_HOURS,
     validateBookingSlot,
@@ -289,28 +291,58 @@ export class BookingsService {
             bookingDate: targetBookingDate,
             startTime,
             endTime,
+            startMinute,
+            endMinute,
+            dayOfWeek,
         } = await validateBookingSlot(
+            field.id,
             field.venueId,
             data.bookingDate,
             data.startTime,
             duration
         );
 
-        const totalPrice = field.pricePerHour * duration;
+        const { totalPrice, breakdown } = await calculateSlotPricing(
+            field.id,
+            field.pricePerHour,
+            dayOfWeek,
+            startMinute,
+            duration
+        );
 
         // 4. Create booking inside a lean, Serializable transaction to guarantee no double-booking
         let newBooking;
         try {
             newBooking = await prisma.$transaction(
                 async (tx) => {
-                    // Overlap check inside transaction
+                    const activeBlock = await tx.fieldBlock.findFirst({
+                        where: {
+                            fieldId: data.fieldId,
+                            blockDate: targetBookingDate,
+                            OR: [
+                                { isFullDay: true },
+                                {
+                                    startMinute: { lt: endMinute },
+                                    endMinute: { gt: startMinute },
+                                },
+                            ],
+                        },
+                    });
+
+                    if (activeBlock) {
+                        throw new ConflictError(
+                            "Lapangan sedang diblokir atau dalam pemeliharaan pada waktu yang dipilih."
+                        );
+                    }
+
+                    // Overlap check inside transaction using minute bounds (safe for 24:00)
                     const overlappingBooking = await tx.booking.findFirst({
                         where: {
                             fieldId: data.fieldId,
                             bookingDate: targetBookingDate,
                             status: { in: ["CONFIRMED", "PENDING"] },
-                            startTime: { lt: endTime },
-                            endTime: { gt: startTime },
+                            startMinute: { lt: endMinute },
+                            endMinute: { gt: startMinute },
                         },
                     });
 
@@ -325,9 +357,13 @@ export class BookingsService {
                             userId: user.id,
                             fieldId: data.fieldId,
                             bookingDate: targetBookingDate,
-                            startTime: startTime,
-                            endTime: endTime,
-                            totalPrice: totalPrice,
+                            startTime,
+                            endTime,
+                            startMinute,
+                            endMinute,
+                            totalPrice,
+                            priceBreakdown:
+                                breakdown as unknown as Prisma.InputJsonValue,
                             status: "PENDING",
                         },
                         include: {
@@ -566,9 +602,23 @@ export class BookingsService {
             );
         }
 
+        const oldStartMinute =
+            booking.endMinute > 0
+                ? booking.startMinute
+                : getMinutesFromTimeDate(booking.startTime, false);
+        const oldEndMinute =
+            booking.endMinute > 0
+                ? booking.endMinute
+                : getMinutesFromTimeDate(
+                      booking.endTime,
+                      true,
+                      oldStartMinute
+                  );
+
         const oldStartDateTime = combineBookingDateAndTime(
             booking.bookingDate,
-            booking.startTime
+            booking.startTime,
+            oldStartMinute
         );
         const minLeadMs = MIN_RESCHEDULE_LEAD_HOURS * 60 * 60 * 1000;
         if (oldStartDateTime.getTime() - Date.now() < minLeadMs) {
@@ -577,16 +627,17 @@ export class BookingsService {
             );
         }
 
-        const durationHours = Math.round(
-            (booking.endTime.getTime() - booking.startTime.getTime()) /
-                (60 * 60 * 1000)
-        );
+        const durationHours = Math.round((oldEndMinute - oldStartMinute) / 60);
 
         const {
             bookingDate: newBookingDate,
             startTime: newStartTime,
             endTime: newEndTime,
+            startMinute: newStartMinute,
+            endMinute: newEndMinute,
+            dayOfWeek,
         } = await validateBookingSlot(
+            booking.fieldId,
             booking.field.venueId,
             data.bookingDate,
             data.startTime,
@@ -596,12 +647,44 @@ export class BookingsService {
         const oldDateStr = booking.bookingDate.toISOString().split("T")[0];
         const newDateStr = newBookingDate.toISOString().split("T")[0];
 
-        if (
-            oldDateStr === newDateStr &&
-            booking.startTime.getTime() === newStartTime.getTime()
-        ) {
+        if (oldDateStr === newDateStr && oldStartMinute === newStartMinute) {
             throw new ValidationError(
                 "Jadwal baru harus berbeda dengan jadwal saat ini."
+            );
+        }
+
+        const { totalPrice: newTotalPrice, breakdown: newPriceBreakdown } =
+            await calculateSlotPricing(
+                booking.fieldId,
+                booking.field.pricePerHour,
+                dayOfWeek,
+                newStartMinute,
+                durationHours
+            );
+
+        if (newTotalPrice > booking.totalPrice) {
+            throw new ValidationError(
+                "Jadwal baru memiliki tarif lebih tinggi dibandingkan pembayaran awal. Silakan pilih slot dengan tarif setara atau lebih rendah."
+            );
+        }
+
+        const activeBlock = await prisma.fieldBlock.findFirst({
+            where: {
+                fieldId: booking.fieldId,
+                blockDate: newBookingDate,
+                OR: [
+                    { isFullDay: true },
+                    {
+                        startMinute: { lt: newEndMinute },
+                        endMinute: { gt: newStartMinute },
+                    },
+                ],
+            },
+        });
+
+        if (activeBlock) {
+            throw new ConflictError(
+                "Slot waktu yang dipilih sedang diblokir atau dalam pemeliharaan oleh Mitra."
             );
         }
 
@@ -611,8 +694,8 @@ export class BookingsService {
                 fieldId: booking.fieldId,
                 bookingDate: newBookingDate,
                 status: { in: ["CONFIRMED", "PENDING"] },
-                startTime: { lt: newEndTime },
-                endTime: { gt: newStartTime },
+                startMinute: { lt: newEndMinute },
+                endMinute: { gt: newStartMinute },
             },
         });
 
@@ -629,9 +712,16 @@ export class BookingsService {
                 oldBookingDate: booking.bookingDate,
                 oldStartTime: booking.startTime,
                 oldEndTime: booking.endTime,
+                oldStartMinute,
+                oldEndMinute,
                 newBookingDate,
                 newStartTime,
                 newEndTime,
+                newStartMinute,
+                newEndMinute,
+                newTotalPrice,
+                newPriceBreakdown:
+                    newPriceBreakdown as unknown as Prisma.InputJsonValue,
                 reason: data.reason?.trim() || null,
                 status: "PENDING",
             },
@@ -648,9 +738,9 @@ export class BookingsService {
                     fieldName: booking.field.name,
                     bookingId: booking.id,
                     oldDate: oldDateStr,
-                    oldTime: `${formatPrismaTimeHM(booking.startTime)} - ${formatPrismaTimeHM(booking.endTime)}`,
+                    oldTime: `${formatPrismaTimeHM(booking.startTime, oldStartMinute)} - ${formatPrismaTimeHM(booking.endTime, oldEndMinute)}`,
                     newDate: newDateStr,
-                    newTime: `${formatPrismaTimeHM(newStartTime)} - ${formatPrismaTimeHM(newEndTime)}`,
+                    newTime: `${formatPrismaTimeHM(newStartTime, newStartMinute)} - ${formatPrismaTimeHM(newEndTime, newEndMinute)}`,
                     reason: request.reason,
                 });
             } catch (err) {

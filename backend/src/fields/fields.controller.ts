@@ -7,6 +7,9 @@ import {
     ToggleFieldClosure,
     DeleteMultipleFields,
     GetAvailability,
+    UpsertFieldSchedules,
+    CreateFieldBlock,
+    FieldPricingRuleInput,
 } from "../schemas/fields.schema";
 import { Pagination } from "../schemas/pagination.schema";
 import { asyncHandler } from "../utils/asyncHandler";
@@ -128,4 +131,83 @@ export class FieldsController {
         const data = await this.service.toggleClosure(id, isClosed, req.user!);
         sendSuccess(res, data, isClosed ? "Field closed" : "Field opened");
     });
+
+    public upsertSchedules = asyncHandler(
+        async (req: Request, res: Response) => {
+            const { id } = req.params;
+            const body: UpsertFieldSchedules = req.body;
+            const data = await this.service.upsertFieldSchedules(
+                id,
+                body,
+                req.user!
+            );
+            sendSuccess(
+                res,
+                data,
+                "Jadwal operasional lapangan berhasil diperbarui."
+            );
+        }
+    );
+
+    public getBlocks = asyncHandler(async (req: Request, res: Response) => {
+        const { id } = req.params;
+        const data = await this.service.getFieldBlocks(id);
+        sendSuccess(res, data, "Field blocks retrieved");
+    });
+
+    public createBlock = asyncHandler(async (req: Request, res: Response) => {
+        const { id } = req.params;
+        const body: CreateFieldBlock = req.body;
+        const data = await this.service.createFieldBlock(id, body, req.user!);
+        sendSuccess(res, data, "Blokir jadwal berhasil dibuat.", 201);
+    });
+
+    public deleteBlock = asyncHandler(async (req: Request, res: Response) => {
+        const { id, blockId } = req.params;
+        const data = await this.service.deleteFieldBlock(
+            id,
+            blockId,
+            req.user!
+        );
+        sendSuccess(res, data, "Blokir jadwal berhasil dihapus.");
+    });
+
+    public createPricingRule = asyncHandler(
+        async (req: Request, res: Response) => {
+            const { id } = req.params;
+            const body: FieldPricingRuleInput = req.body;
+            const data = await this.service.createPricingRule(
+                id,
+                body,
+                req.user!
+            );
+            sendSuccess(res, data, "Aturan tarif berhasil dibuat.", 201);
+        }
+    );
+
+    public updatePricingRule = asyncHandler(
+        async (req: Request, res: Response) => {
+            const { id, ruleId } = req.params;
+            const body: FieldPricingRuleInput = req.body;
+            const data = await this.service.updatePricingRule(
+                id,
+                ruleId,
+                body,
+                req.user!
+            );
+            sendSuccess(res, data, "Aturan tarif berhasil diperbarui.");
+        }
+    );
+
+    public deletePricingRule = asyncHandler(
+        async (req: Request, res: Response) => {
+            const { id, ruleId } = req.params;
+            const data = await this.service.deletePricingRule(
+                id,
+                ruleId,
+                req.user!
+            );
+            sendSuccess(res, data, "Aturan tarif berhasil dihapus.");
+        }
+    );
 }

@@ -113,12 +113,45 @@ export function VenueScheduleForm() {
                                         name={`schedules.${scheduleIndex}.closeTime`}
                                         render={({ field }) => (
                                             <FormItem>
-                                                <FormControl>
-                                                    <Input
-                                                        type="time"
-                                                        {...field}
-                                                    />
-                                                </FormControl>
+                                                <div className="flex items-center gap-1.5">
+                                                    <FormControl>
+                                                        <Input
+                                                            type={
+                                                                field.value ===
+                                                                "24:00"
+                                                                    ? "text"
+                                                                    : "time"
+                                                            }
+                                                            {...field}
+                                                            className="w-32"
+                                                        />
+                                                    </FormControl>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setValue(
+                                                                `schedules.${scheduleIndex}.closeTime`,
+                                                                field.value ===
+                                                                    "24:00"
+                                                                    ? "22:00"
+                                                                    : "24:00",
+                                                                {
+                                                                    shouldDirty: true,
+                                                                    shouldValidate: true,
+                                                                }
+                                                            )
+                                                        }
+                                                        className={`px-2 py-1.5 text-xs rounded-md border transition-colors ${
+                                                            field.value ===
+                                                            "24:00"
+                                                                ? "bg-primary text-primary-foreground border-primary"
+                                                                : "bg-muted/50 text-muted-foreground hover:text-foreground"
+                                                        }`}
+                                                        title="Tutup pukul 24:00 (tengah malam)"
+                                                    >
+                                                        24:00
+                                                    </button>
+                                                </div>
                                                 <FormMessage />
                                             </FormItem>
                                         )}

@@ -6,7 +6,8 @@ import { useGetFieldById } from "@/hooks/useFields";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MapPin, Trophy, ArrowLeft, CalendarDays, Star } from "lucide-react";
+import { MapPin, Trophy, ArrowLeft, CalendarDays, Star, Tag } from "lucide-react";
+import { formatPrice } from "@/lib/utils";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { FieldDetailSkeleton } from "./components/FieldDetailSkeleton";
@@ -196,20 +197,120 @@ export default function FieldDetailPage() {
 
                         {/* Schedule */}
                         <div className="space-y-4">
-                            <div className="flex items-center gap-2">
-                                <CalendarDays className="h-5 w-5 text-primary" />
-                                <h3 className="text-xl font-semibold">
-                                    Jadwal Mingguan
-                                </h3>
+                            <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <CalendarDays className="h-5 w-5 text-primary" />
+                                    <h3 className="text-xl font-semibold">
+                                        Jadwal Mingguan
+                                    </h3>
+                                </div>
+                                {field.schedules && field.schedules.length > 0 && (
+                                    <Badge variant="outline" className="text-xs">
+                                        Jadwal Khusus Lapangan
+                                    </Badge>
+                                )}
                             </div>
                             <Card className="rounded-2xl border-border/60 bg-card/60 shadow-none">
                                 <CardContent className="pt-6">
                                     <ScheduleDisplay
-                                        schedules={field.venue.schedules || []}
+                                        schedules={
+                                            field.schedules &&
+                                            field.schedules.length > 0
+                                                ? field.schedules
+                                                : field.venue.schedules || []
+                                        }
                                     />
                                 </CardContent>
                             </Card>
                         </div>
+
+                        {/* Dynamic Pricing Tiers (if configured) */}
+                        {field.pricingRules &&
+                            field.pricingRules.some((r) => r.isActive) && (
+                                <div className="space-y-4">
+                                    <div className="flex items-center gap-2">
+                                        <Tag className="h-5 w-5 text-primary" />
+                                        <h3 className="text-xl font-semibold">
+                                            Daftar Tarif per Sesi
+                                        </h3>
+                                    </div>
+                                    <Card className="rounded-2xl border-border/60 bg-card/60 shadow-none">
+                                        <CardContent className="pt-6 space-y-2.5">
+                                            <div className="flex items-center justify-between text-sm pb-2 border-b border-border/50">
+                                                <span className="text-muted-foreground">
+                                                    Tarif Dasar (Default)
+                                                </span>
+                                                <span className="font-semibold tabular-nums">
+                                                    {formatPrice(
+                                                        field.pricePerHour
+                                                    )}{" "}
+                                                    / jam
+                                                </span>
+                                            </div>
+                                            {field.pricingRules
+                                                .filter((r) => r.isActive)
+                                                .map((rule) => {
+                                                    const dayNames = [
+                                                        "Min",
+                                                        "Sen",
+                                                        "Sel",
+                                                        "Rab",
+                                                        "Kam",
+                                                        "Jum",
+                                                        "Sab",
+                                                    ];
+                                                    const daysText =
+                                                        rule.daysOfWeek
+                                                            .map(
+                                                                (d) =>
+                                                                    dayNames[d]
+                                                            )
+                                                            .join(", ");
+                                                    const fmtMin = (
+                                                        m: number
+                                                    ) =>
+                                                        `${Math.floor(m / 60)
+                                                            .toString()
+                                                            .padStart(
+                                                                2,
+                                                                "0"
+                                                            )}:${(m % 60)
+                                                            .toString()
+                                                            .padStart(2, "0")}`;
+                                                    return (
+                                                        <div
+                                                            key={rule.id}
+                                                            className="flex items-center justify-between text-sm py-1.5 border-b border-muted last:border-0"
+                                                        >
+                                                            <div>
+                                                                <p className="font-medium">
+                                                                    {rule.name}
+                                                                </p>
+                                                                <p className="text-xs text-muted-foreground">
+                                                                    {daysText}{" "}
+                                                                    &middot;{" "}
+                                                                    {fmtMin(
+                                                                        rule.startMinute
+                                                                    )}{" "}
+                                                                    –{" "}
+                                                                    {fmtMin(
+                                                                        rule.endMinute
+                                                                    )}
+                                                                </p>
+                                                            </div>
+                                                            <span className="font-bold text-primary tabular-nums">
+                                                                {formatPrice(
+                                                                    rule.pricePerHour
+                                                                )}{" "}
+                                                                / jam
+                                                            </span>
+                                                        </div>
+                                                    );
+                                                })}
+                                        </CardContent>
+                                    </Card>
+                                </div>
+                            )}
 
                         {/* Reviews */}
                         <div className="rounded-2xl border border-border/60 bg-card/60 p-6 space-y-6">

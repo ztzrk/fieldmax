@@ -4,8 +4,10 @@ import { Clock } from "lucide-react";
 
 interface ScheduleItem {
     dayOfWeek: number;
-    openTime: string;
-    closeTime: string;
+    openTime: string | Date;
+    closeTime: string | Date;
+    openMinute?: number;
+    closeMinute?: number;
 }
 
 interface ScheduleDisplayProps {
@@ -29,15 +31,35 @@ const DAYS = [
  * Formats time from ISO strings to readable hours.
  */
 export function ScheduleDisplay({ schedules }: ScheduleDisplayProps) {
-    const formatTime = (isoString: string) => {
+    const formatTime = (
+        isoString: string | Date,
+        minuteOverride?: number,
+        isClose = false
+    ) => {
+        if (minuteOverride !== undefined && minuteOverride > 0) {
+            const h = Math.floor(minuteOverride / 60)
+                .toString()
+                .padStart(2, "0");
+            const m = (minuteOverride % 60).toString().padStart(2, "0");
+            return `${h}:${m}`;
+        }
         try {
-            if (!isoString || !isoString.includes("T")) return isoString;
-            const date = new Date(isoString);
-            const hours = date.getUTCHours().toString().padStart(2, "0");
-            const minutes = date.getUTCMinutes().toString().padStart(2, "0");
+            const str =
+                isoString instanceof Date
+                    ? isoString.toISOString()
+                    : String(isoString);
+            if (!str || !str.includes("T")) return str;
+            const date = new Date(str);
+            const hoursNum = date.getUTCHours();
+            const minutesNum = date.getUTCMinutes();
+            if (isClose && hoursNum === 0 && minutesNum === 0) {
+                return "24:00";
+            }
+            const hours = hoursNum.toString().padStart(2, "0");
+            const minutes = minutesNum.toString().padStart(2, "0");
             return `${hours}:${minutes}`;
-        } catch (e) {
-            return isoString;
+        } catch {
+            return String(isoString);
         }
     };
 
@@ -65,8 +87,16 @@ export function ScheduleDisplay({ schedules }: ScheduleDisplayProps) {
                             <div className="flex items-center gap-1.5 text-muted-foreground">
                                 <Clock className="h-3.5 w-3.5" />
                                 <span>
-                                    {formatTime(schedule.openTime)} -{" "}
-                                    {formatTime(schedule.closeTime)}
+                                    {formatTime(
+                                        schedule.openTime,
+                                        schedule.openMinute
+                                    )}{" "}
+                                    -{" "}
+                                    {formatTime(
+                                        schedule.closeTime,
+                                        schedule.closeMinute,
+                                        true
+                                    )}
                                 </span>
                             </div>
                         ) : (

@@ -17,8 +17,11 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-import { Calendar as CalendarIcon, Clock } from "lucide-react";
-import { useFieldAvailability, useCreateBooking } from "@/hooks/useBookings";
+import { Calendar as CalendarIcon, CalendarOff, Clock } from "lucide-react";
+import {
+    useFieldAvailabilityMeta,
+    useCreateBooking,
+} from "@/hooks/useBookings";
 import { useRouter } from "next/navigation";
 import { formatPrice } from "@/lib/utils";
 import { FullScreenLoader } from "../FullScreenLoader";
@@ -58,14 +61,19 @@ export function BookingModal({
     );
     const [selectedTime, setSelectedTime] = useState<string | null>(null);
     const [duration, setDuration] = useState(1);
+    const [nowTime] = useState<Date>(() => new Date());
     const router = useRouter();
     const { user } = useAuth();
 
     const {
-        data: availability,
+        data: availabilityMeta,
         isLoading: isAvailabilityLoading,
         refetch,
-    } = useFieldAvailability(fieldId, selectedDate);
+    } = useFieldAvailabilityMeta(fieldId, selectedDate);
+
+    const availabilitySlots = availabilityMeta?.slots || [];
+    const availability = availabilitySlots.map((s) => s.time);
+    const activeBlocks = availabilityMeta?.blocks || [];
 
     const { mutate: createBooking, isPending: isCreatingBooking } =
         useCreateBooking();
@@ -186,7 +194,26 @@ export function BookingModal({
         );
     };
 
-    const totalPrice = pricePerHour * effectiveDuration;
+    const selectedSlots = (() => {
+        if (!selectedTime) return [];
+        const startHour = parseInt(selectedTime.split(":")[0], 10);
+        const result: typeof availabilitySlots = [];
+        for (let i = 0; i < effectiveDuration; i++) {
+            const checkTime = `${(startHour + i).toString().padStart(2, "0")}:00`;
+            const found = availabilitySlots.find((s) => s.time === checkTime);
+            if (found) result.push(found);
+        }
+        return result;
+    })();
+
+    const totalPrice =
+        selectedSlots.length > 0
+            ? selectedSlots.reduce((sum, s) => sum + s.pricePerHour, 0)
+            : pricePerHour * effectiveDuration;
+
+    const hasMixedTiers =
+        selectedSlots.length > 1 &&
+        new Set(selectedSlots.map((s) => s.pricePerHour)).size > 1;
 
     return (
         <Dialog open={actualIsOpen} onOpenChange={handleOpenChange}>
@@ -311,25 +338,44 @@ export function BookingModal({
                             )}
                         </label>
 
+                        {activeBlocks.length > 0 && (
+                            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
+                                <CalendarOff className="h-4 w-4 shrink-0 mt-0.5" />
+                                <div className="space-y-0.5">
+                                    <p className="font-semibold">
+                                        {activeBlocks.some((b) => b.isFullDay)
+                                            ? "Lapangan ditutup pada tanggal ini"
+                                            : "Sebagian jam ditutup / diblokir"}
+                                    </p>
+                                    {activeBlocks.map((blk) => (
+                                        <p key={blk.id}>
+                                            {blk.isFullDay
+                                                ? "Seharian penuh"
+                                                : `${Math.floor(blk.startMinute / 60).toString().padStart(2, "0")}:00 – ${Math.floor(blk.endMinute / 60).toString().padStart(2, "0")}:00`}
+                                            {blk.note ? ` (${blk.note})` : ""}
+                                        </p>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
                         {isAvailabilityLoading ? (
                             <div className="h-32 flex items-center justify-center border rounded-xl border-dashed">
                                 <FullScreenLoader />
                             </div>
                         ) : availability && availability.length > 0 ? (
-                            <div className="grid grid-cols-4 sm:grid-cols-5 gap-2 max-h-[200px] overflow-y-auto p-1 custom-scrollbar">
-                                {availability
-                                    .filter((startTime: string) => {
+                            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-[200px] overflow-y-auto p-1 custom-scrollbar">
+                                {availabilitySlots
+                                    .filter((slot) => {
                                         const startHour = parseInt(
-                                            startTime.split(":")[0]
+                                            slot.time.split(":")[0]
                                         );
-                                        // 2-hour buffer for today
-                                        const now = new Date();
                                         const isToday =
                                             selectedDate ===
-                                            format(now, "yyyy-MM-dd");
+                                            format(nowTime, "yyyy-MM-dd");
                                         if (
                                             isToday &&
-                                            startHour < now.getHours() + 2
+                                            startHour < nowTime.getHours() + 2
                                         )
                                             return false;
 
@@ -347,22 +393,34 @@ export function BookingModal({
                                         }
                                         return true;
                                     })
-                                    .map((time: string) => (
+                                    .map((slot) => (
                                         <button
-                                            key={time}
+                                            key={slot.time}
+                                            type="button"
                                             onClick={() =>
-                                                setSelectedTime(time)
+                                                setSelectedTime(slot.time)
                                             }
                                             className={`
-                                                relative group flex items-center justify-center py-2.5 text-sm rounded-lg transition-all duration-200 border
+                                                relative group flex flex-col items-center justify-center py-2 px-1 text-sm rounded-lg transition-all duration-200 border
                                                 ${
-                                                    selectedTime === time
-                                                        ? "bg-primary text-primary-foreground border-primary shadow-md scale-105 font-medium"
+                                                    selectedTime === slot.time
+                                                        ? "bg-primary text-primary-foreground border-primary shadow-md scale-[1.03] font-medium"
                                                         : "bg-background hover:bg-muted border-border/40 hover:border-primary/30 text-muted-foreground hover:text-foreground"
                                                 }
                                             `}
                                         >
-                                            {time}
+                                            <span className="tabular-nums font-semibold">
+                                                {slot.time}
+                                            </span>
+                                            <span
+                                                className={`text-[10px] tabular-nums ${
+                                                    selectedTime === slot.time
+                                                        ? "text-primary-foreground/85"
+                                                        : "text-muted-foreground"
+                                                }`}
+                                            >
+                                                {formatPrice(slot.pricePerHour)}
+                                            </span>
                                         </button>
                                     ))}
                             </div>
@@ -394,7 +452,9 @@ export function BookingModal({
                                 </div>
                                 <div className="text-right relative">
                                     <p className="text-xs text-muted-foreground mb-1 tabular-nums">
-                                        {formatPrice(pricePerHour)} / jam
+                                        {hasMixedTiers
+                                            ? "Tarif bertingkat"
+                                            : `${formatPrice(selectedSlots[0]?.pricePerHour ?? pricePerHour)} / jam`}
                                     </p>
                                 </div>
                             </div>

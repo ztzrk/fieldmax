@@ -27,6 +27,7 @@ model User {
   reportReplies               ReportReply[]
   rescheduleRequestsRequested RescheduleRequest[] @relation("RescheduleRequester")
   rescheduleRequestsReviewed  RescheduleRequest[] @relation("RescheduleReviewer")
+  fieldBlocksCreated          FieldBlock[]        @relation("FieldBlockCreator")
 
   @@index([fullName])
   @@map("users")
@@ -100,13 +101,16 @@ model Venue {
 }
 
 model VenueSchedule {
-  id        String   @id @default(uuid())
-  venueId   String   @map("venue_id")
-  dayOfWeek Int      @map("day_of_week")
-  openTime  DateTime @map("open_time") @db.Time(6)
-  closeTime DateTime @map("close_time") @db.Time(6)
-  venue     Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  id          String   @id @default(uuid())
+  venueId     String   @map("venue_id")
+  dayOfWeek   Int      @map("day_of_week")
+  openTime    DateTime @map("open_time") @db.Time(6)
+  closeTime   DateTime @map("close_time") @db.Time(6)
+  openMinute  Int      @default(480) @map("open_minute")
+  closeMinute Int      @default(1320) @map("close_minute")
+  venue       Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
 
+  @@index([venueId, dayOfWeek])
   @@map("venue_schedules")
 }
 
@@ -134,6 +138,9 @@ model Field {
   rejectionReason String?            @map("rejection_reason")
   bookings        Booking[]
   photos          FieldPhoto[]
+  schedules       FieldSchedule[]
+  blocks          FieldBlock[]
+  pricingRules    FieldPricingRule[]
   sportType       SportType          @relation(fields: [sportTypeId], references: [id])
   venue           Venue              @relation(fields: [venueId], references: [id], onDelete: Cascade)
   reviews         Review[]
@@ -143,6 +150,66 @@ model Field {
   @@index([status])
   @@index([sportTypeId])
   @@map("fields")
+}
+
+model FieldSchedule {
+  id          String   @id @default(uuid())
+  fieldId     String   @map("field_id")
+  dayOfWeek   Int      @map("day_of_week")
+  openTime    DateTime @map("open_time") @db.Time(6)
+  closeTime   DateTime @map("close_time") @db.Time(6)
+  openMinute  Int      @map("open_minute")
+  closeMinute Int      @map("close_minute")
+  field       Field    @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+
+  @@unique([fieldId, dayOfWeek])
+  @@map("field_schedules")
+}
+
+enum BlockReason {
+  MAINTENANCE
+  HOLIDAY
+  TOURNAMENT
+  WALK_IN
+  OTHER
+}
+
+model FieldBlock {
+  id          String      @id @default(uuid())
+  fieldId     String      @map("field_id")
+  blockDate   DateTime    @map("block_date") @db.Date
+  startMinute Int         @default(0) @map("start_minute")
+  endMinute   Int         @default(1440) @map("end_minute")
+  isFullDay   Boolean     @default(false) @map("is_full_day")
+  reason      BlockReason @default(MAINTENANCE)
+  note        String?
+  createdById String      @map("created_by_id")
+  createdAt   DateTime    @default(now()) @map("created_at")
+
+  field     Field @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  createdBy User  @relation("FieldBlockCreator", fields: [createdById], references: [id])
+
+  @@index([fieldId, blockDate])
+  @@map("field_blocks")
+}
+
+model FieldPricingRule {
+  id           String   @id @default(uuid())
+  fieldId      String   @map("field_id")
+  name         String
+  daysOfWeek   Int[]    @map("days_of_week")
+  startMinute  Int      @map("start_minute")
+  endMinute    Int      @map("end_minute")
+  pricePerHour Float    @map("price_per_hour")
+  priority     Int      @default(0)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  field Field @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+
+  @@index([fieldId, isActive])
+  @@map("field_pricing_rules")
 }
 
 model FieldPhoto {
@@ -163,7 +230,10 @@ model Booking {
   bookingDate        DateTime            @map("booking_date") @db.Date
   startTime          DateTime            @map("start_time") @db.Time(6)
   endTime            DateTime            @map("end_time") @db.Time(6)
+  startMinute        Int                 @default(0) @map("start_minute")
+  endMinute          Int                 @default(0) @map("end_minute")
   totalPrice         Float               @map("total_price")
+  priceBreakdown     Json?               @map("price_breakdown")
   status             BookingStatus       @default(PENDING)
   checkedInAt        DateTime?           @map("checked_in_at")
   rescheduleCount    Int                 @default(0) @map("reschedule_count")
@@ -184,22 +254,28 @@ model Booking {
 }
 
 model RescheduleRequest {
-  id              String           @id @default(uuid())
-  bookingId       String           @map("booking_id")
-  requestedById   String           @map("requested_by_id")
-  reviewedById    String?          @map("reviewed_by_id")
-  oldBookingDate  DateTime         @map("old_booking_date") @db.Date
-  oldStartTime    DateTime         @map("old_start_time") @db.Time(6)
-  oldEndTime      DateTime         @map("old_end_time") @db.Time(6)
-  newBookingDate  DateTime         @map("new_booking_date") @db.Date
-  newStartTime    DateTime         @map("new_start_time") @db.Time(6)
-  newEndTime      DateTime         @map("new_end_time") @db.Time(6)
-  reason          String?
-  rejectionReason String?          @map("rejection_reason")
-  status          RescheduleStatus @default(PENDING)
-  reviewedAt      DateTime?        @map("reviewed_at")
-  createdAt       DateTime         @default(now()) @map("created_at")
-  updatedAt       DateTime         @updatedAt @map("updated_at")
+  id                String           @id @default(uuid())
+  bookingId         String           @map("booking_id")
+  requestedById     String           @map("requested_by_id")
+  reviewedById      String?          @map("reviewed_by_id")
+  oldBookingDate    DateTime         @map("old_booking_date") @db.Date
+  oldStartTime      DateTime         @map("old_start_time") @db.Time(6)
+  oldEndTime        DateTime         @map("old_end_time") @db.Time(6)
+  oldStartMinute    Int              @default(0) @map("old_start_minute")
+  oldEndMinute      Int              @default(0) @map("old_end_minute")
+  newBookingDate    DateTime         @map("new_booking_date") @db.Date
+  newStartTime      DateTime         @map("new_start_time") @db.Time(6)
+  newEndTime        DateTime         @map("new_end_time") @db.Time(6)
+  newStartMinute    Int              @default(0) @map("new_start_minute")
+  newEndMinute      Int              @default(0) @map("new_end_minute")
+  newTotalPrice     Float?           @map("new_total_price")
+  newPriceBreakdown Json?            @map("new_price_breakdown")
+  reason            String?
+  rejectionReason   String?          @map("rejection_reason")
+  status            RescheduleStatus @default(PENDING)
+  reviewedAt        DateTime?        @map("reviewed_at")
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
 
   booking     Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
   requestedBy User    @relation("RescheduleRequester", fields: [requestedById], references: [id])

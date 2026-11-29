@@ -31,6 +31,11 @@ function getStartDateTime(booking: BookingResponseSchema) {
 }
 
 function getEndDateTime(booking: BookingResponseSchema) {
+    if (booking.endMinute && booking.endMinute >= 1440) {
+        const datePart = booking.bookingDate.toString().split("T")[0];
+        const base = new Date(`${datePart}T00:00:00`);
+        return new Date(base.getTime() + booking.endMinute * 60 * 1000);
+    }
     return getBookingDateTime(booking.bookingDate, booking.endTime);
 }
 

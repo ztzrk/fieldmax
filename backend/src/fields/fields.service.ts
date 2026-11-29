@@ -1,15 +1,30 @@
 import { Prisma, User } from "@prisma/client";
 import imagekit from "../lib/imagekit";
 import prisma from "../db";
-import { format, addHours, areIntervalsOverlapping } from "date-fns";
 import { toZonedTime } from "date-fns-tz";
 import {
     CreateField,
     UpdateField,
     GetAvailability,
+    UpsertFieldSchedules,
+    CreateFieldBlock,
+    FieldPricingRuleInput,
 } from "../schemas/fields.schema";
 import { Pagination } from "../schemas/pagination.schema";
-import { CustomError, ForbiddenError, NotFoundError, ValidationError } from "../utils/errors";
+import {
+    ConflictError,
+    CustomError,
+    ForbiddenError,
+    NotFoundError,
+    ValidationError,
+} from "../utils/errors";
+import {
+    calculateSlotPricing,
+    hhmmToMinutes,
+    minutesToHHMM,
+    minutesToPrismaTime,
+    resolveEffectiveDaySchedule,
+} from "../utils/bookingSchedule";
 
 export class FieldsService {
     private buildOrderBy(
@@ -263,6 +278,10 @@ export class FieldsService {
             reviewWhere.rating = { in: ratings };
         }
 
+        const todayStrWib = new Date(Date.now() + 7 * 60 * 60 * 1000)
+            .toISOString()
+            .split("T")[0];
+
         const [field, rating, reviews, totalReviews, ratingGroup] =
             await prisma.$transaction([
                 prisma.field.findUnique({
@@ -273,6 +292,23 @@ export class FieldsService {
                             include: {
                                 schedules: true,
                             },
+                        },
+                        schedules: {
+                            orderBy: { dayOfWeek: "asc" },
+                        },
+                        pricingRules: {
+                            orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
+                        },
+                        blocks: {
+                            where: {
+                                blockDate: {
+                                    gte: new Date(todayStrWib),
+                                },
+                            },
+                            orderBy: [
+                                { blockDate: "asc" },
+                                { startMinute: "asc" },
+                            ],
                         },
                         photos: true,
                     },
@@ -521,90 +557,415 @@ export class FieldsService {
 
     public async getAvailability(fieldId: string, query: GetAvailability) {
         const TIMEZONE = "Asia/Jakarta";
+        const includeMeta = query.includeMeta === "true";
         const field = await prisma.field.findUnique({
             where: { id: fieldId },
-            select: { isClosed: true, venueId: true },
+            select: {
+                isClosed: true,
+                venueId: true,
+                pricePerHour: true,
+            },
         });
 
         if (!field || field.isClosed) {
-            return [];
+            return includeMeta
+                ? { slots: [], scheduleSource: "NONE" as const, blocks: [] }
+                : [];
         }
 
-        // 1. Parse requested date in Venue Timezone
         const requestDate = toZonedTime(query.date, TIMEZONE);
-        const dayOfWeek = requestDate.getDay(); // 0 = Sunday
+        const dayOfWeek = requestDate.getDay();
 
-        // 2. Check for Regular Schedule
-        let openTime: Date | null = null;
-        let closeTime: Date | null = null;
+        const effectiveSchedule = await resolveEffectiveDaySchedule(
+            fieldId,
+            field.venueId,
+            dayOfWeek
+        );
 
-        const regularSchedule = await prisma.venueSchedule.findFirst({
-            where: { venueId: field.venueId, dayOfWeek: dayOfWeek },
+        const targetDate = new Date(query.date.split("T")[0]);
+        const blocks = await prisma.fieldBlock.findMany({
+            where: {
+                fieldId,
+                blockDate: targetDate,
+            },
+            orderBy: { startMinute: "asc" },
+            select: {
+                id: true,
+                startMinute: true,
+                endMinute: true,
+                isFullDay: true,
+                reason: true,
+                note: true,
+            },
         });
-        if (regularSchedule) {
-            openTime = this.combineDateAndTime(
-                query.date,
-                regularSchedule.openTime,
-            );
-            closeTime = this.combineDateAndTime(
-                query.date,
-                regularSchedule.closeTime,
-            );
+
+        if (
+            effectiveSchedule.closed ||
+            blocks.some((b) => b.isFullDay)
+        ) {
+            return includeMeta
+                ? {
+                      slots: [],
+                      scheduleSource: effectiveSchedule.source,
+                      blocks,
+                  }
+                : [];
         }
 
-        if (!openTime || !closeTime) return [];
-
-        // 3. Get Bookings for this Specific Date
-        const targetDate = new Date(query.date);
         const bookings = await prisma.booking.findMany({
             where: {
-                fieldId: fieldId,
+                fieldId,
                 bookingDate: targetDate,
                 status: { in: ["CONFIRMED", "PENDING"] },
                 ...(query.excludeBookingId
                     ? { id: { not: query.excludeBookingId } }
                     : {}),
             },
-            select: { startTime: true, endTime: true },
+            select: {
+                startMinute: true,
+                endMinute: true,
+                startTime: true,
+                endTime: true,
+            },
         });
 
-        // 4. Normalize booking times to the requested date
-        const normalizedBookings = bookings.map((b) => ({
-            start: this.combineDateAndTime(query.date, b.startTime),
-            end: this.combineDateAndTime(query.date, b.endTime),
-        }));
+        const normalizedBookings = bookings.map((b) => {
+            const sMin =
+                b.endMinute > 0
+                    ? b.startMinute
+                    : b.startTime.getUTCHours() * 60 +
+                      b.startTime.getUTCMinutes();
+            const rawEMin =
+                b.endMinute > 0
+                    ? b.endMinute
+                    : b.endTime.getUTCHours() * 60 + b.endTime.getUTCMinutes();
+            const eMin = rawEMin === 0 && sMin > 0 ? 1440 : rawEMin;
+            return { startMinute: sMin, endMinute: eMin };
+        });
 
-        // 5. Generate Slots (Hourly)
-        const slots: string[] = [];
-        let currentSlot = openTime;
+        const totalDurationHours = Math.floor(
+            (effectiveSchedule.closeMinute - effectiveSchedule.openMinute) / 60
+        );
+        const pricingInfo =
+            totalDurationHours > 0
+                ? await calculateSlotPricing(
+                      fieldId,
+                      field.pricePerHour,
+                      dayOfWeek,
+                      effectiveSchedule.openMinute,
+                      totalDurationHours
+                  )
+                : { breakdown: [] };
 
-        while (addHours(currentSlot, 1) <= closeTime) {
-            const slotEnd = addHours(currentSlot, 1);
-            const slotInterval = { start: currentSlot, end: slotEnd };
+        const detailedSlots: {
+            time: string;
+            pricePerHour: number;
+            tierName: string | null;
+        }[] = [];
 
-            // Check if this slot overlaps with any booking
-            const isBooked = normalizedBookings.some((booking) =>
-                areIntervalsOverlapping(slotInterval, booking),
+        let slotStart = effectiveSchedule.openMinute;
+        let idx = 0;
+
+        while (slotStart + 60 <= effectiveSchedule.closeMinute) {
+            const slotEnd = slotStart + 60;
+
+            const isBooked = normalizedBookings.some(
+                (b) => b.startMinute < slotEnd && b.endMinute > slotStart
+            );
+            const isBlocked = blocks.some(
+                (blk) =>
+                    blk.isFullDay ||
+                    (blk.startMinute < slotEnd && blk.endMinute > slotStart)
             );
 
-            if (!isBooked) {
-                // Format output as HH:mm in WIB
-                slots.push(format(toZonedTime(currentSlot, TIMEZONE), "HH:mm"));
+            if (!isBooked && !isBlocked) {
+                const slotMeta = pricingInfo.breakdown[idx];
+                detailedSlots.push({
+                    time: minutesToHHMM(slotStart),
+                    pricePerHour: slotMeta
+                        ? slotMeta.pricePerHour
+                        : field.pricePerHour,
+                    tierName: slotMeta ? slotMeta.tierName : null,
+                });
             }
 
-            currentSlot = addHours(currentSlot, 1);
+            slotStart += 60;
+            idx += 1;
         }
 
-        return slots;
+        if (includeMeta) {
+            return {
+                slots: detailedSlots,
+                scheduleSource: effectiveSchedule.source,
+                blocks,
+            };
+        }
+
+        return detailedSlots.map((s) => s.time);
     }
 
-    private combineDateAndTime(dateString: string, timeDate: Date): Date {
-        // Extract UTC hours & minutes from the Prisma Time Date object
-        const hours = timeDate.getUTCHours().toString().padStart(2, "0");
-        const minutes = timeDate.getUTCMinutes().toString().padStart(2, "0");
+    public async upsertFieldSchedules(
+        fieldId: string,
+        data: UpsertFieldSchedules,
+        user: User
+    ) {
+        const field = await prisma.field.findUnique({
+            where: { id: fieldId },
+            include: { venue: { select: { renterId: true } } },
+        });
+        if (!field) throw new NotFoundError("Field not found.");
+        if (user.role === "RENTER" && field.venue.renterId !== user.id) {
+            throw new ForbiddenError("Forbidden: You do not own this field.");
+        }
 
-        // Construct standard ISO string in WIB (+07:00)
-        return new Date(`${dateString}T${hours}:${minutes}:00.000+07:00`);
+        const uniqueSchedules = Array.from(
+            new Map(data.schedules.map((s) => [s.dayOfWeek, s])).values()
+        );
+
+        return prisma.$transaction(async (tx) => {
+            await tx.fieldSchedule.deleteMany({ where: { fieldId } });
+            if (uniqueSchedules.length > 0) {
+                await tx.fieldSchedule.createMany({
+                    data: uniqueSchedules.map((s) => {
+                        const openMinute = hhmmToMinutes(s.openTime);
+                        const closeMinute = hhmmToMinutes(s.closeTime);
+                        return {
+                            fieldId,
+                            dayOfWeek: s.dayOfWeek,
+                            openMinute,
+                            closeMinute,
+                            openTime: minutesToPrismaTime(openMinute),
+                            closeTime: minutesToPrismaTime(closeMinute),
+                        };
+                    }),
+                });
+            }
+            return tx.fieldSchedule.findMany({
+                where: { fieldId },
+                orderBy: { dayOfWeek: "asc" },
+            });
+        });
+    }
+
+    public async getFieldBlocks(fieldId: string) {
+        return prisma.fieldBlock.findMany({
+            where: { fieldId },
+            orderBy: [{ blockDate: "asc" }, { startMinute: "asc" }],
+        });
+    }
+
+    public async createFieldBlock(
+        fieldId: string,
+        data: CreateFieldBlock,
+        user: User
+    ) {
+        const field = await prisma.field.findUnique({
+            where: { id: fieldId },
+            include: { venue: { select: { renterId: true } } },
+        });
+        if (!field) throw new NotFoundError("Field not found.");
+        if (user.role === "RENTER" && field.venue.renterId !== user.id) {
+            throw new ForbiddenError("Forbidden: You do not own this field.");
+        }
+
+        const startDateStr = data.startDate.split("T")[0];
+        const endDateStr = (data.endDate || data.startDate).split("T")[0];
+
+        const dates: Date[] = [];
+        let cursor = new Date(`${startDateStr}T00:00:00.000Z`);
+        const endCursor = new Date(`${endDateStr}T00:00:00.000Z`);
+        while (cursor <= endCursor) {
+            dates.push(new Date(cursor));
+            cursor = new Date(cursor.getTime() + 24 * 60 * 60 * 1000);
+            if (dates.length > 90) {
+                throw new ValidationError(
+                    "Rentang blokir maksimal 90 hari dalam satu pengajuan."
+                );
+            }
+        }
+
+        const startMinute = data.isFullDay
+            ? 0
+            : hhmmToMinutes(data.startTime!);
+        const endMinute = data.isFullDay ? 1440 : hhmmToMinutes(data.endTime!);
+
+        return prisma.$transaction(
+            async (tx) => {
+                const conflictingBookings = await tx.booking.findMany({
+                    where: {
+                        fieldId,
+                        bookingDate: { in: dates },
+                        status: { in: ["CONFIRMED", "PENDING"] },
+                        ...(data.isFullDay
+                            ? {}
+                            : {
+                                  startMinute: { lt: endMinute },
+                                  endMinute: { gt: startMinute },
+                              }),
+                    },
+                    select: {
+                        id: true,
+                        bookingDate: true,
+                        startMinute: true,
+                        endMinute: true,
+                        user: { select: { fullName: true } },
+                    },
+                });
+
+                if (conflictingBookings.length > 0) {
+                    const summary = conflictingBookings
+                        .slice(0, 3)
+                        .map((b) => {
+                            const d = b.bookingDate.toISOString().split("T")[0];
+                            return `#${b.id.slice(0, 8).toUpperCase()} (${d} ${minutesToHHMM(b.startMinute)}-${minutesToHHMM(b.endMinute)}, ${b.user.fullName})`;
+                        })
+                        .join("; ");
+                    const extra =
+                        conflictingBookings.length > 3
+                            ? ` dan ${conflictingBookings.length - 3} lainnya`
+                            : "";
+                    throw new ConflictError(
+                        `Tidak dapat memblokir jadwal karena masih ada ${conflictingBookings.length} pemesanan aktif yang bentrok: ${summary}${extra}. Selesaikan atau batalkan pemesanan tersebut terlebih dahulu.`
+                    );
+                }
+
+                await tx.fieldBlock.createMany({
+                    data: dates.map((blockDate) => ({
+                        fieldId,
+                        blockDate,
+                        startMinute,
+                        endMinute,
+                        isFullDay: data.isFullDay,
+                        reason: data.reason,
+                        note: data.note?.trim() || null,
+                        createdById: user.id,
+                    })),
+                });
+
+                return tx.fieldBlock.findMany({
+                    where: { fieldId, blockDate: { in: dates } },
+                    orderBy: [{ blockDate: "asc" }, { startMinute: "asc" }],
+                });
+            },
+            {
+                isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+                maxWait: 5000,
+                timeout: 10000,
+            }
+        );
+    }
+
+    public async deleteFieldBlock(
+        fieldId: string,
+        blockId: string,
+        user: User
+    ) {
+        const block = await prisma.fieldBlock.findFirst({
+            where: { id: blockId, fieldId },
+            include: {
+                field: { include: { venue: { select: { renterId: true } } } },
+            },
+        });
+        if (!block) throw new NotFoundError("Blokir jadwal tidak ditemukan.");
+        if (
+            user.role === "RENTER" &&
+            block.field.venue.renterId !== user.id
+        ) {
+            throw new ForbiddenError("Forbidden: You do not own this field.");
+        }
+
+        return prisma.fieldBlock.delete({ where: { id: blockId } });
+    }
+
+    public async createPricingRule(
+        fieldId: string,
+        data: FieldPricingRuleInput,
+        user: User
+    ) {
+        const field = await prisma.field.findUnique({
+            where: { id: fieldId },
+            include: { venue: { select: { renterId: true } } },
+        });
+        if (!field) throw new NotFoundError("Field not found.");
+        if (user.role === "RENTER" && field.venue.renterId !== user.id) {
+            throw new ForbiddenError("Forbidden: You do not own this field.");
+        }
+
+        const startMinute = hhmmToMinutes(data.startTime);
+        const endMinute = hhmmToMinutes(data.endTime);
+
+        return prisma.fieldPricingRule.create({
+            data: {
+                fieldId,
+                name: data.name,
+                daysOfWeek: Array.from(new Set(data.daysOfWeek)).sort(
+                    (a, b) => a - b
+                ),
+                startMinute,
+                endMinute,
+                pricePerHour: data.pricePerHour,
+                priority: data.priority ?? 0,
+                isActive: data.isActive ?? true,
+            },
+        });
+    }
+
+    public async updatePricingRule(
+        fieldId: string,
+        ruleId: string,
+        data: FieldPricingRuleInput,
+        user: User
+    ) {
+        const rule = await prisma.fieldPricingRule.findFirst({
+            where: { id: ruleId, fieldId },
+            include: {
+                field: { include: { venue: { select: { renterId: true } } } },
+            },
+        });
+        if (!rule) throw new NotFoundError("Aturan tarif tidak ditemukan.");
+        if (
+            user.role === "RENTER" &&
+            rule.field.venue.renterId !== user.id
+        ) {
+            throw new ForbiddenError("Forbidden: You do not own this field.");
+        }
+
+        return prisma.fieldPricingRule.update({
+            where: { id: ruleId },
+            data: {
+                name: data.name,
+                daysOfWeek: Array.from(new Set(data.daysOfWeek)).sort(
+                    (a, b) => a - b
+                ),
+                startMinute: hhmmToMinutes(data.startTime),
+                endMinute: hhmmToMinutes(data.endTime),
+                pricePerHour: data.pricePerHour,
+                priority: data.priority ?? 0,
+                isActive: data.isActive ?? true,
+            },
+        });
+    }
+
+    public async deletePricingRule(
+        fieldId: string,
+        ruleId: string,
+        user: User
+    ) {
+        const rule = await prisma.fieldPricingRule.findFirst({
+            where: { id: ruleId, fieldId },
+            include: {
+                field: { include: { venue: { select: { renterId: true } } } },
+            },
+        });
+        if (!rule) throw new NotFoundError("Aturan tarif tidak ditemukan.");
+        if (
+            user.role === "RENTER" &&
+            rule.field.venue.renterId !== user.id
+        ) {
+            throw new ForbiddenError("Forbidden: You do not own this field.");
+        }
+
+        return prisma.fieldPricingRule.delete({ where: { id: ruleId } });
     }
 
     public async toggleClosure(fieldId: string, isClosed: boolean, user: User) {

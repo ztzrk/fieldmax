@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import { AxiosError } from "axios";
 import { BackendErrorResponse } from "@/types/error";
 import {
+    AvailabilityDetails,
     BookingFormSchema,
     BookingQuerySchema,
     RescheduleBooking,
@@ -38,15 +39,42 @@ export function useFieldAvailability(
         queryKey: queryKeys.bookings.availability(
             fieldId,
             date,
-            excludeBookingId
+            excludeBookingId,
+            false
         ),
         queryFn: async () => {
             const response = await FieldService.getAvailability(
                 fieldId,
                 date,
-                excludeBookingId
+                excludeBookingId,
+                false
             );
-            return response.data;
+            return response.data as string[];
+        },
+        enabled: !!fieldId && !!date,
+    });
+}
+
+export function useFieldAvailabilityMeta(
+    fieldId: string,
+    date: string,
+    excludeBookingId?: string
+) {
+    return useQuery({
+        queryKey: queryKeys.bookings.availability(
+            fieldId,
+            date,
+            excludeBookingId,
+            true
+        ),
+        queryFn: async () => {
+            const response = await FieldService.getAvailability(
+                fieldId,
+                date,
+                excludeBookingId,
+                true
+            );
+            return response.data as AvailabilityDetails;
         },
         enabled: !!fieldId && !!date,
     });

@@ -113,6 +113,17 @@ export const rescheduleQuerySchema = z.object({
 
 export type RescheduleQuerySchema = z.infer<typeof rescheduleQuerySchema>;
 
+export const priceBreakdownItemSchema = z.object({
+    startTime: z.string(),
+    endTime: z.string(),
+    startMinute: z.number().int(),
+    endMinute: z.number().int(),
+    pricePerHour: z.number(),
+    tierName: z.string().nullable().optional(),
+});
+
+export type PriceBreakdownItem = z.infer<typeof priceBreakdownItemSchema>;
+
 export const rescheduleRequestResponseSchema = z.object({
     id: z.string().uuid(),
     bookingId: z.string().uuid(),
@@ -121,9 +132,15 @@ export const rescheduleRequestResponseSchema = z.object({
     oldBookingDate: z.string(),
     oldStartTime: z.string(),
     oldEndTime: z.string(),
+    oldStartMinute: z.number().int().optional(),
+    oldEndMinute: z.number().int().optional(),
     newBookingDate: z.string(),
     newStartTime: z.string(),
     newEndTime: z.string(),
+    newStartMinute: z.number().int().optional(),
+    newEndMinute: z.number().int().optional(),
+    newTotalPrice: z.number().nullable().optional(),
+    newPriceBreakdown: z.array(priceBreakdownItemSchema).nullable().optional(),
     reason: z.string().nullable().optional(),
     rejectionReason: z.string().nullable().optional(),
     status: z.enum([
@@ -149,7 +166,10 @@ export const bookingResponseSchema = z.object({
     bookingDate: z.string(),
     startTime: z.string(),
     endTime: z.string(),
+    startMinute: z.number().int().optional(),
+    endMinute: z.number().int().optional(),
     totalPrice: z.number(),
+    priceBreakdown: z.array(priceBreakdownItemSchema).nullable().optional(),
     status: z.enum([
         "PENDING",
         "CONFIRMED",

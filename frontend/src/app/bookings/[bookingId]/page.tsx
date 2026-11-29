@@ -941,14 +941,42 @@ export default function BookingDetailPage({
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="p-6 space-y-4">
-                                <div className="flex justify-between items-center text-sm">
-                                    <span className="text-muted-foreground">
-                                        Harga Sewa Lapangan
-                                    </span>
-                                    <span className="font-medium tabular-nums">
-                                        {formatPrice(booking.totalPrice)}
-                                    </span>
-                                </div>
+                                {booking.priceBreakdown &&
+                                Array.isArray(booking.priceBreakdown) &&
+                                booking.priceBreakdown.length > 0 ? (
+                                    <div className="space-y-2">
+                                        {booking.priceBreakdown.map(
+                                            (item: any, idx: number) => (
+                                                <div
+                                                    key={idx}
+                                                    className="flex justify-between items-center text-xs"
+                                                >
+                                                    <span className="text-muted-foreground">
+                                                        {item.startTime} –{" "}
+                                                        {item.endTime}
+                                                        {item.tierName
+                                                            ? ` (${item.tierName})`
+                                                            : ""}
+                                                    </span>
+                                                    <span className="font-medium tabular-nums">
+                                                        {formatPrice(
+                                                            item.pricePerHour
+                                                        )}
+                                                    </span>
+                                                </div>
+                                            )
+                                        )}
+                                    </div>
+                                ) : (
+                                    <div className="flex justify-between items-center text-sm">
+                                        <span className="text-muted-foreground">
+                                            Harga Sewa Lapangan
+                                        </span>
+                                        <span className="font-medium tabular-nums">
+                                            {formatPrice(booking.totalPrice)}
+                                        </span>
+                                    </div>
+                                )}
                                 <div className="flex justify-between items-center text-sm">
                                     <span className="text-muted-foreground">
                                         Biaya Layanan
@@ -998,6 +1026,7 @@ export default function BookingDetailPage({
                 currentBookingDate={booking.bookingDate}
                 currentStartTime={booking.startTime}
                 currentEndTime={booking.endTime}
+                currentTotalPrice={booking.totalPrice}
             />
         </div>
     );

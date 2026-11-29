@@ -1,5 +1,8 @@
 import {
+    CreateFieldBlock,
     FieldFormSchema,
+    FieldPricingRuleInput,
+    UpsertFieldSchedules,
     fieldDetailResponseSchema,
     fieldsPaginatedResponseSchema,
 } from "@/lib/schema/field.schema";
@@ -420,6 +423,164 @@ export function useToggleFieldClosure(fieldId: string) {
             queryClient.invalidateQueries({
                 queryKey: queryKeys.fields._def,
             });
+        },
+    });
+}
+
+function getFieldMutationError(
+    error: AxiosError<BackendErrorResponse>,
+    fallback: string
+) {
+    return (
+        error.response?.data?.error?.message ||
+        error.response?.data?.message ||
+        fallback
+    );
+}
+
+export function useUpsertFieldSchedules(fieldId: string) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (data: UpsertFieldSchedules) =>
+            FieldService.upsertSchedules(fieldId, data),
+        onSuccess: (_, variables) => {
+            toast.success(
+                variables.schedules.length === 0
+                    ? "Jadwal lapangan dikembalikan ke jadwal default tempat olahraga."
+                    : "Jadwal operasional lapangan berhasil disimpan."
+            );
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.fields.detail(fieldId),
+            });
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.bookings._def,
+            });
+        },
+        onError: (error: AxiosError<BackendErrorResponse>) => {
+            toast.error(
+                getFieldMutationError(
+                    error,
+                    "Gagal memperbarui jadwal lapangan."
+                )
+            );
+        },
+    });
+}
+
+export function useCreateFieldBlock(fieldId: string) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (data: CreateFieldBlock) =>
+            FieldService.createBlock(fieldId, data),
+        onSuccess: () => {
+            toast.success("Blokir / maintenance lapangan berhasil ditambahkan.");
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.fields.detail(fieldId),
+            });
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.bookings._def,
+            });
+        },
+        onError: (error: AxiosError<BackendErrorResponse>) => {
+            toast.error(
+                getFieldMutationError(
+                    error,
+                    "Gagal menambahkan blokir jadwal."
+                )
+            );
+        },
+    });
+}
+
+export function useDeleteFieldBlock(fieldId: string) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (blockId: string) =>
+            FieldService.deleteBlock(fieldId, blockId),
+        onSuccess: () => {
+            toast.success("Blokir jadwal berhasil dihapus.");
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.fields.detail(fieldId),
+            });
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.bookings._def,
+            });
+        },
+        onError: (error: AxiosError<BackendErrorResponse>) => {
+            toast.error(
+                getFieldMutationError(error, "Gagal menghapus blokir jadwal.")
+            );
+        },
+    });
+}
+
+export function useCreatePricingRule(fieldId: string) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (data: FieldPricingRuleInput) =>
+            FieldService.createPricingRule(fieldId, data),
+        onSuccess: () => {
+            toast.success("Aturan tarif berhasil ditambahkan.");
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.fields.detail(fieldId),
+            });
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.bookings._def,
+            });
+        },
+        onError: (error: AxiosError<BackendErrorResponse>) => {
+            toast.error(
+                getFieldMutationError(error, "Gagal menambahkan aturan tarif.")
+            );
+        },
+    });
+}
+
+export function useUpdatePricingRule(fieldId: string) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({
+            ruleId,
+            data,
+        }: {
+            ruleId: string;
+            data: FieldPricingRuleInput;
+        }) => FieldService.updatePricingRule(fieldId, ruleId, data),
+        onSuccess: () => {
+            toast.success("Aturan tarif berhasil diperbarui.");
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.fields.detail(fieldId),
+            });
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.bookings._def,
+            });
+        },
+        onError: (error: AxiosError<BackendErrorResponse>) => {
+            toast.error(
+                getFieldMutationError(error, "Gagal memperbarui aturan tarif.")
+            );
+        },
+    });
+}
+
+export function useDeletePricingRule(fieldId: string) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (ruleId: string) =>
+            FieldService.deletePricingRule(fieldId, ruleId),
+        onSuccess: () => {
+            toast.success("Aturan tarif berhasil dihapus.");
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.fields.detail(fieldId),
+            });
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.bookings._def,
+            });
+        },
+        onError: (error: AxiosError<BackendErrorResponse>) => {
+            toast.error(
+                getFieldMutationError(error, "Gagal menghapus aturan tarif.")
+            );
         },
     });
 }

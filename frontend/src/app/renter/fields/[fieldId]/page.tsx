@@ -31,12 +31,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCurrency } from "@/lib/utils";
 import {
     ArrowLeft,
+    CalendarClock,
     ImageIcon,
     Images,
     Power,
     Trophy,
     Wallet,
 } from "lucide-react";
+import { FieldScheduleManagement } from "./components/FieldScheduleManagement";
 
 const FIELD_STATUS_BADGE: Record<
     string,
@@ -198,7 +200,11 @@ export default function EditFieldPage() {
                 <TabsList className="bg-card border border-border/70 p-1 h-auto flex-wrap justify-start">
                     <TabsTrigger value="info" className="gap-2 py-2 px-4">
                         <Trophy className="h-4 w-4" />
-                        Informasi & Status
+                        Informasi &amp; Status
+                    </TabsTrigger>
+                    <TabsTrigger value="schedule" className="gap-2 py-2 px-4">
+                        <CalendarClock className="h-4 w-4" />
+                        Jadwal, Tarif &amp; Maintenance
                     </TabsTrigger>
                     <TabsTrigger value="photos" className="gap-2 py-2 px-4">
                         <Images className="h-4 w-4" />
@@ -262,7 +268,15 @@ export default function EditFieldPage() {
                     </div>
                 </TabsContent>
 
-                {/* Tab 2: Photos */}
+                {/* Tab 2: Schedules, Pricing & Blocks */}
+                <TabsContent value="schedule">
+                    <FieldScheduleManagement
+                        key={`${field.id}-${field.schedules?.length ?? 0}`}
+                        field={field as FieldDetailResponseSchema}
+                    />
+                </TabsContent>
+
+                {/* Tab 3: Photos */}
                 <TabsContent value="photos">
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                         <Card className="lg:col-span-2 rounded-2xl border-border/70 shadow-sm">

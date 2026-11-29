@@ -22,6 +22,7 @@ export class CronService {
                         id: true,
                         bookingDate: true,
                         endTime: true,
+                        endMinute: true,
                         checkedInAt: true,
                     },
                 });
@@ -30,19 +31,10 @@ export class CronService {
                 const noShowBookingIds: string[] = [];
 
                 for (const booking of confirmedBookings) {
-                    const bookingDateStr = booking.bookingDate
-                        .toISOString()
-                        .split("T")[0];
-                    const hours = booking.endTime
-                        .getUTCHours()
-                        .toString()
-                        .padStart(2, "0");
-                    const minutes = booking.endTime
-                        .getUTCMinutes()
-                        .toString()
-                        .padStart(2, "0");
-                    const endDateTime = new Date(
-                        `${bookingDateStr}T${hours}:${minutes}:00.000+07:00`,
+                    const endDateTime = combineBookingDateAndTime(
+                        booking.bookingDate,
+                        booking.endTime,
+                        booking.endMinute > 0 ? booking.endMinute : undefined
                     );
 
                     if (endDateTime <= now) {

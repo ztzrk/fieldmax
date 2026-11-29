@@ -4,39 +4,232 @@ import { ValidationError } from "./errors";
 export const MAX_RESCHEDULES_PER_BOOKING = 1;
 export const MIN_RESCHEDULE_LEAD_HOURS = 24;
 
+export interface PriceBreakdownItem {
+    startTime: string;
+    endTime: string;
+    startMinute: number;
+    endMinute: number;
+    pricePerHour: number;
+    tierName: string | null;
+}
+
+export function hhmmToMinutes(timeStr: string): number {
+    const parts = timeStr.trim().split(":");
+    const h = parseInt(parts[0], 10);
+    const m = parseInt(parts[1] || "0", 10);
+    if (Number.isNaN(h) || Number.isNaN(m)) {
+        throw new ValidationError("Format waktu tidak valid.");
+    }
+    return h * 60 + m;
+}
+
+export function minutesToHHMM(minutes: number): string {
+    const h = Math.floor(minutes / 60)
+        .toString()
+        .padStart(2, "0");
+    const m = (minutes % 60).toString().padStart(2, "0");
+    return `${h}:${m}`;
+}
+
+export function minutesToPrismaTime(minutes: number): Date {
+    const normalized = minutes >= 1440 ? 0 : minutes;
+    const h = Math.floor(normalized / 60)
+        .toString()
+        .padStart(2, "0");
+    const m = (normalized % 60).toString().padStart(2, "0");
+    return new Date(`1970-01-01T${h}:${m}:00.000Z`);
+}
+
+export function getMinutesFromTimeDate(
+    time: Date,
+    isEndTime = false,
+    startMinuteRef = 0
+): number {
+    const mins = time.getUTCHours() * 60 + time.getUTCMinutes();
+    if (isEndTime && mins === 0 && startMinuteRef >= 0) {
+        return 1440;
+    }
+    return mins;
+}
+
 /**
- * Combines a Prisma @db.Date value and a Prisma @db.Time(6) value into a
- * UTC Date representing that wall-clock date & time in WIB (Asia/Jakarta, +07:00).
+ * Combines a Prisma @db.Date value and either a minute offset (0-1440) or a
+ * Prisma @db.Time(6) value into a UTC Date representing WIB (Asia/Jakarta, +07:00).
  */
-export function combineBookingDateAndTime(bookingDate: Date, time: Date): Date {
+export function combineBookingDateAndTime(
+    bookingDate: Date,
+    time: Date,
+    minuteOverride?: number
+): Date {
     const dateStr = bookingDate.toISOString().split("T")[0];
+    if (minuteOverride !== undefined && minuteOverride > 0) {
+        if (minuteOverride >= 1440) {
+            const base = new Date(`${dateStr}T00:00:00.000+07:00`);
+            return new Date(base.getTime() + minuteOverride * 60 * 1000);
+        }
+        const hhmm = minutesToHHMM(minuteOverride);
+        return new Date(`${dateStr}T${hhmm}:00.000+07:00`);
+    }
     const hours = time.getUTCHours().toString().padStart(2, "0");
     const minutes = time.getUTCMinutes().toString().padStart(2, "0");
     return new Date(`${dateStr}T${hours}:${minutes}:00.000+07:00`);
 }
 
 /**
- * Formats a Prisma @db.Time(6) Date into HH:mm.
+ * Formats a Prisma @db.Time(6) Date or minute count into HH:mm.
  */
-export function formatPrismaTimeHM(time: Date): string {
+export function formatPrismaTimeHM(time: Date, minuteOverride?: number): string {
+    if (minuteOverride !== undefined && minuteOverride > 0) {
+        return minutesToHHMM(minuteOverride);
+    }
     const hours = time.getUTCHours().toString().padStart(2, "0");
     const minutes = time.getUTCMinutes().toString().padStart(2, "0");
     return `${hours}:${minutes}`;
 }
 
+export interface EffectiveDaySchedule {
+    source: "FIELD" | "VENUE" | "NONE";
+    closed: boolean;
+    openMinute: number;
+    closeMinute: number;
+}
+
+/**
+ * Resolves the effective operational schedule for a field on a given dayOfWeek (0-6).
+ * If the field has any FieldSchedule overrides, those take precedence over VenueSchedule.
+ * If neither has schedules configured, the field is treated as closed.
+ */
+export async function resolveEffectiveDaySchedule(
+    fieldId: string,
+    venueId: string,
+    dayOfWeek: number
+): Promise<EffectiveDaySchedule> {
+    const fieldScheduleCount = await prisma.fieldSchedule.count({
+        where: { fieldId },
+    });
+
+    if (fieldScheduleCount > 0) {
+        const fieldSchedule = await prisma.fieldSchedule.findFirst({
+            where: { fieldId, dayOfWeek },
+        });
+        if (!fieldSchedule) {
+            return {
+                source: "FIELD",
+                closed: true,
+                openMinute: 0,
+                closeMinute: 0,
+            };
+        }
+        return {
+            source: "FIELD",
+            closed: false,
+            openMinute: fieldSchedule.openMinute,
+            closeMinute: fieldSchedule.closeMinute,
+        };
+    }
+
+    const venueSchedule = await prisma.venueSchedule.findFirst({
+        where: { venueId, dayOfWeek },
+    });
+
+    if (!venueSchedule) {
+        return {
+            source: "NONE",
+            closed: true,
+            openMinute: 0,
+            closeMinute: 0,
+        };
+    }
+
+    const openMinute =
+        venueSchedule.openMinute ||
+        getMinutesFromTimeDate(venueSchedule.openTime, false);
+    const closeMinute =
+        venueSchedule.closeMinute ||
+        getMinutesFromTimeDate(venueSchedule.closeTime, true, openMinute);
+
+    return {
+        source: "VENUE",
+        closed: false,
+        openMinute,
+        closeMinute,
+    };
+}
+
+/**
+ * Calculates total price and hourly breakdown using active FieldPricingRules,
+ * falling back to field.pricePerHour for hours not matched by any rule.
+ */
+export async function calculateSlotPricing(
+    fieldId: string,
+    fallbackPricePerHour: number,
+    dayOfWeek: number,
+    startMinute: number,
+    durationHours: number
+): Promise<{ totalPrice: number; breakdown: PriceBreakdownItem[] }> {
+    const rules = await prisma.fieldPricingRule.findMany({
+        where: { fieldId, isActive: true },
+        orderBy: [{ priority: "desc" }, { createdAt: "desc" }],
+    });
+
+    const breakdown: PriceBreakdownItem[] = [];
+    let totalPrice = 0;
+
+    for (let i = 0; i < durationHours; i++) {
+        const slotStart = startMinute + i * 60;
+        const slotEnd = slotStart + 60;
+
+        const matchedRule = rules.find(
+            (rule) =>
+                rule.daysOfWeek.includes(dayOfWeek) &&
+                rule.startMinute <= slotStart &&
+                rule.endMinute >= slotEnd
+        );
+
+        const slotPrice = matchedRule
+            ? matchedRule.pricePerHour
+            : fallbackPricePerHour;
+
+        totalPrice += slotPrice;
+        breakdown.push({
+            startTime: minutesToHHMM(slotStart),
+            endTime: minutesToHHMM(slotEnd),
+            startMinute: slotStart,
+            endMinute: slotEnd,
+            pricePerHour: slotPrice,
+            tierName: matchedRule ? matchedRule.name : null,
+        });
+    }
+
+    return { totalPrice, breakdown };
+}
+
 /**
  * Validates that a requested booking date, startTime, and duration fall in the
- * future (WIB), do not cross midnight, and satisfy the venue's operational schedule.
- * Returns normalized Date objects for bookingDate, startTime, and endTime.
+ * future (WIB), do not cross midnight (max 24:00), and satisfy the field's effective schedule.
  */
 export async function validateBookingSlot(
+    fieldId: string,
     venueId: string,
     bookingDateStrInput: string,
     startTimeInput: string,
     durationHours: number
-): Promise<{ bookingDate: Date; startTime: Date; endTime: Date }> {
-    if (durationHours < 1 || durationHours > 12) {
-        throw new ValidationError("Durasi sewa harus antara 1 hingga 12 jam.");
+): Promise<{
+    bookingDate: Date;
+    startTime: Date;
+    endTime: Date;
+    startMinute: number;
+    endMinute: number;
+    dayOfWeek: number;
+}> {
+    if (
+        !Number.isInteger(durationHours) ||
+        durationHours < 1 ||
+        durationHours > 12
+    ) {
+        throw new ValidationError(
+            "Durasi sewa harus bilangan bulat antara 1 hingga 12 jam."
+        );
     }
 
     const bookingDateOnlyStr = bookingDateStrInput.split("T")[0];
@@ -48,19 +241,15 @@ export async function validateBookingSlot(
         throw new ValidationError("Tidak dapat memesan tanggal di masa lampau.");
     }
 
-    const startHour = parseInt(startTimeInput.split(":")[0], 10);
-    const startMinute = parseInt(startTimeInput.split(":")[1] || "0", 10);
-
-    if (Number.isNaN(startHour) || Number.isNaN(startMinute)) {
-        throw new ValidationError("Format jam mulai tidak valid.");
-    }
+    const startMinute = hhmmToMinutes(startTimeInput);
+    const endMinute = startMinute + durationHours * 60;
 
     if (bookingDateOnlyStr === todayStr) {
         const currentHourMin = new Date(Date.now() + 7 * 60 * 60 * 1000)
             .toISOString()
             .split("T")[1]
             .substring(0, 5);
-        const startHourMin = `${startHour.toString().padStart(2, "0")}:${startMinute.toString().padStart(2, "0")}`;
+        const startHourMin = minutesToHHMM(startMinute);
 
         if (startHourMin <= currentHourMin) {
             throw new ValidationError(
@@ -69,7 +258,7 @@ export async function validateBookingSlot(
         }
     }
 
-    if (startHour + durationHours > 24) {
+    if (endMinute > 1440) {
         throw new ValidationError(
             "Pemesanan tidak dapat melintasi tengah malam (maksimal pukul 24:00)."
         );
@@ -78,51 +267,31 @@ export async function validateBookingSlot(
     const targetBookingDate = new Date(bookingDateOnlyStr);
     const dayOfWeek = targetBookingDate.getUTCDay();
 
-    const schedule = await prisma.venueSchedule.findFirst({
-        where: {
-            venueId,
-            dayOfWeek,
-        },
-    });
+    const effectiveSchedule = await resolveEffectiveDaySchedule(
+        fieldId,
+        venueId,
+        dayOfWeek
+    );
 
-    if (!schedule) {
-        const totalSchedules = await prisma.venueSchedule.count({
-            where: { venueId },
-        });
-        if (totalSchedules > 0) {
-            throw new ValidationError("Venue tutup pada hari ini.");
-        }
-    } else {
-        const openH = schedule.openTime.getUTCHours();
-        const openM = schedule.openTime.getUTCMinutes();
-        const closeH = schedule.closeTime.getUTCHours();
-        const closeM = schedule.closeTime.getUTCMinutes();
-
-        const openMinutes = openH * 60 + openM;
-        const closeMinutes = closeH * 60 + closeM;
-
-        const startMinutes = startHour * 60 + startMinute;
-        const endMinutes = startMinutes + durationHours * 60;
-
-        if (startMinutes < openMinutes || endMinutes > closeMinutes) {
-            const formatHM = (h: number, m: number) =>
-                `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}`;
-            throw new ValidationError(
-                `Waktu sewa di luar jam operasional venue (${formatHM(openH, openM)} - ${formatHM(closeH, closeM)}).`
-            );
-        }
+    if (effectiveSchedule.closed) {
+        throw new ValidationError("Lapangan tutup pada hari ini.");
     }
 
-    const timePart =
-        startTimeInput.length === 5 ? `${startTimeInput}:00` : startTimeInput;
-    const startTime = new Date(`1970-01-01T${timePart}.000Z`);
-    const endTime = new Date(
-        startTime.getTime() + durationHours * 60 * 60 * 1000
-    );
+    if (
+        startMinute < effectiveSchedule.openMinute ||
+        endMinute > effectiveSchedule.closeMinute
+    ) {
+        throw new ValidationError(
+            `Waktu sewa di luar jam operasional lapangan (${minutesToHHMM(effectiveSchedule.openMinute)} - ${minutesToHHMM(effectiveSchedule.closeMinute)}).`
+        );
+    }
 
     return {
         bookingDate: targetBookingDate,
-        startTime,
-        endTime,
+        startTime: minutesToPrismaTime(startMinute),
+        endTime: minutesToPrismaTime(endMinute),
+        startMinute,
+        endMinute,
+        dayOfWeek,
     };
 }

@@ -61,9 +61,214 @@ export const getAvailabilitySchema = z.object({
         .date()
         .or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)),
     excludeBookingId: z.string().uuid().optional(),
+    includeMeta: z.enum(["true", "false"]).optional(),
 });
 
 export type GetAvailability = z.infer<typeof getAvailabilitySchema>;
+
+export const BlockReason = {
+    MAINTENANCE: "MAINTENANCE",
+    HOLIDAY: "HOLIDAY",
+    TOURNAMENT: "TOURNAMENT",
+    WALK_IN: "WALK_IN",
+    OTHER: "OTHER",
+} as const;
+
+export type BlockReasonType = (typeof BlockReason)[keyof typeof BlockReason];
+
+function parseHHMMToMinutes(val: string): number {
+    const [h, m] = val.split(":").map(Number);
+    return h * 60 + m;
+}
+
+const openHHMMRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
+const closeHHMMRegex = /^(?:([01]\d|2[0-3]):[0-5]\d|24:00)$/;
+
+export const fieldScheduleItemSchema = z
+    .object({
+        dayOfWeek: z.number().int().min(0).max(6),
+        openTime: z
+            .string()
+            .regex(openHHMMRegex, "Format jam buka harus HH:mm"),
+        closeTime: z
+            .string()
+            .regex(closeHHMMRegex, "Format jam tutup harus HH:mm (maks. 24:00)"),
+    })
+    .refine(
+        (d) =>
+            parseHHMMToMinutes(d.closeTime) > parseHHMMToMinutes(d.openTime),
+        {
+            message: "Jam tutup harus lebih besar dari jam buka",
+            path: ["closeTime"],
+        }
+    );
+
+export type FieldScheduleItem = z.infer<typeof fieldScheduleItemSchema>;
+
+export const upsertFieldSchedulesSchema = z.object({
+    schedules: z.array(fieldScheduleItemSchema),
+});
+
+export type UpsertFieldSchedules = z.infer<typeof upsertFieldSchedulesSchema>;
+
+export const fieldScheduleResponseSchema = z.object({
+    id: z.string().uuid().optional(),
+    fieldId: z.string().uuid().optional(),
+    dayOfWeek: z.number().int().min(0).max(6),
+    openTime: z.union([z.string(), z.date()]),
+    closeTime: z.union([z.string(), z.date()]),
+    openMinute: z.number().int().optional(),
+    closeMinute: z.number().int().optional(),
+});
+
+export type FieldScheduleResponse = z.infer<typeof fieldScheduleResponseSchema>;
+
+export const createFieldBlockSchema = z
+    .object({
+        startDate: z
+            .string()
+            .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD"),
+        endDate: z
+            .string()
+            .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggal harus YYYY-MM-DD")
+            .optional(),
+        isFullDay: z.boolean().default(true),
+        startTime: z
+            .string()
+            .regex(openHHMMRegex, "Format jam mulai harus HH:mm")
+            .optional(),
+        endTime: z
+            .string()
+            .regex(closeHHMMRegex, "Format jam selesai harus HH:mm (maks. 24:00)")
+            .optional(),
+        reason: z
+            .enum(["MAINTENANCE", "HOLIDAY", "TOURNAMENT", "WALK_IN", "OTHER"])
+            .default("MAINTENANCE"),
+        note: z.string().max(500).optional(),
+    })
+    .refine(
+        (d) => !d.endDate || d.endDate >= d.startDate,
+        {
+            message: "Tanggal akhir tidak boleh lebih kecil dari tanggal mulai",
+            path: ["endDate"],
+        }
+    )
+    .refine(
+        (d) => {
+            if (d.isFullDay) return true;
+            if (!d.startTime || !d.endTime) return false;
+            return (
+                parseHHMMToMinutes(d.endTime) >
+                parseHHMMToMinutes(d.startTime)
+            );
+        },
+        {
+            message:
+                "Untuk blokir per jam, jam mulai dan jam selesai wajib diisi serta jam selesai harus lebih besar",
+            path: ["endTime"],
+        }
+    );
+
+export type CreateFieldBlock = z.infer<typeof createFieldBlockSchema>;
+
+export const fieldBlockResponseSchema = z.object({
+    id: z.string().uuid(),
+    fieldId: z.string().uuid(),
+    blockDate: z.string(),
+    startMinute: z.number().int(),
+    endMinute: z.number().int(),
+    isFullDay: z.boolean(),
+    reason: z.enum([
+        "MAINTENANCE",
+        "HOLIDAY",
+        "TOURNAMENT",
+        "WALK_IN",
+        "OTHER",
+    ]),
+    note: z.string().nullable().optional(),
+    createdById: z.string().uuid(),
+    createdAt: z.string(),
+});
+
+export type FieldBlockResponse = z.infer<typeof fieldBlockResponseSchema>;
+
+export const fieldPricingRuleSchema = z
+    .object({
+        name: z.string().trim().min(1, "Nama aturan tarif wajib diisi").max(80),
+        daysOfWeek: z
+            .array(z.number().int().min(0).max(6))
+            .min(1, "Pilih minimal 1 hari"),
+        startTime: z
+            .string()
+            .regex(openHHMMRegex, "Format jam mulai harus HH:mm"),
+        endTime: z
+            .string()
+            .regex(closeHHMMRegex, "Format jam selesai harus HH:mm (maks. 24:00)"),
+        pricePerHour: z.coerce
+            .number()
+            .min(0, "Harga per jam tidak boleh negatif"),
+        priority: z.coerce.number().int().min(0).max(100).default(0),
+        isActive: z.boolean().default(true),
+    })
+    .refine(
+        (d) =>
+            parseHHMMToMinutes(d.endTime) > parseHHMMToMinutes(d.startTime),
+        {
+            message: "Jam selesai harus lebih besar dari jam mulai",
+            path: ["endTime"],
+        }
+    );
+
+export type FieldPricingRuleInput = z.infer<typeof fieldPricingRuleSchema>;
+
+export const fieldPricingRuleResponseSchema = z.object({
+    id: z.string().uuid(),
+    fieldId: z.string().uuid(),
+    name: z.string(),
+    daysOfWeek: z.array(z.number().int()),
+    startMinute: z.number().int(),
+    endMinute: z.number().int(),
+    pricePerHour: z.number(),
+    priority: z.number().int(),
+    isActive: z.boolean(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+});
+
+export type FieldPricingRuleResponse = z.infer<
+    typeof fieldPricingRuleResponseSchema
+>;
+
+export const availabilitySlotSchema = z.object({
+    time: z.string(),
+    pricePerHour: z.number(),
+    tierName: z.string().nullable().optional(),
+});
+
+export type AvailabilitySlot = z.infer<typeof availabilitySlotSchema>;
+
+export const availabilityDetailsSchema = z.object({
+    slots: z.array(availabilitySlotSchema),
+    scheduleSource: z.enum(["FIELD", "VENUE", "NONE"]),
+    blocks: z.array(
+        z.object({
+            id: z.string().uuid(),
+            startMinute: z.number().int(),
+            endMinute: z.number().int(),
+            isFullDay: z.boolean(),
+            reason: z.enum([
+                "MAINTENANCE",
+                "HOLIDAY",
+                "TOURNAMENT",
+                "WALK_IN",
+                "OTHER",
+            ]),
+            note: z.string().nullable().optional(),
+        })
+    ),
+});
+
+export type AvailabilityDetails = z.infer<typeof availabilityDetailsSchema>;
 
 export const fieldQuerySchema = z.object({
     page: z.coerce.number().int().min(1).optional(),
@@ -144,10 +349,15 @@ export const fieldDetailResponseSchema = z.object({
                     dayOfWeek: z.number(),
                     openTime: z.string(),
                     closeTime: z.string(),
+                    openMinute: z.number().int().optional(),
+                    closeMinute: z.number().int().optional(),
                 })
             )
             .optional(),
     }),
+    schedules: z.array(fieldScheduleResponseSchema).optional(),
+    pricingRules: z.array(fieldPricingRuleResponseSchema).optional(),
+    blocks: z.array(fieldBlockResponseSchema).optional(),
     photos: z.array(z.object({ id: z.string(), url: z.string() })).optional(),
     rating: z.number().optional(),
     reviewCount: z.number().optional(),

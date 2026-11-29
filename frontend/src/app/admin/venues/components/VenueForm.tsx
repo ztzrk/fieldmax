@@ -31,11 +31,21 @@ interface VenueFormProps {
  * Form component for creating or editing a venue.
  * Handles validation, schedule formatting, and submission.
  */
-const formatToHHMM = (dateStr: string | Date) => {
+const formatScheduleTime = (
+    dateStr: string | Date,
+    minuteValue?: number
+) => {
+    if (minuteValue !== undefined && minuteValue > 0) {
+        const h = Math.floor(minuteValue / 60)
+            .toString()
+            .padStart(2, "0");
+        const m = (minuteValue % 60).toString().padStart(2, "0");
+        return `${h}:${m}`;
+    }
     if (!dateStr) return "";
     const date = new Date(dateStr);
-    const hours = date.getHours().toString().padStart(2, "0");
-    const minutes = date.getMinutes().toString().padStart(2, "0");
+    const hours = date.getUTCHours().toString().padStart(2, "0");
+    const minutes = date.getUTCMinutes().toString().padStart(2, "0");
     return `${hours}:${minutes}`;
 };
 
@@ -80,8 +90,15 @@ export function VenueForm({
     const formattedSchedules =
         initialData?.schedules?.map((s) => ({
             ...s,
-            openTime: formatToHHMM(s.openTime),
-            closeTime: formatToHHMM(s.closeTime),
+            openTime: formatScheduleTime(s.openTime, s.openMinute),
+            closeTime: formatScheduleTime(
+                s.closeTime,
+                s.closeMinute ??
+                    (new Date(s.closeTime).getUTCHours() === 0 &&
+                    new Date(s.closeTime).getUTCMinutes() === 0
+                        ? 1440
+                        : undefined)
+            ),
         })) || [];
 
     const form = useForm<VenueFormSchema>({

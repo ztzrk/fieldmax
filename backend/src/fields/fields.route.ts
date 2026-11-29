@@ -11,6 +11,9 @@ import {
     toggleFieldClosureSchema,
     getAvailabilitySchema,
     deleteMultipleFieldsSchema,
+    upsertFieldSchedulesSchema,
+    createFieldBlockSchema,
+    fieldPricingRuleSchema,
 } from "../schemas/fields.schema";
 import {
     canManageField,
@@ -107,6 +110,52 @@ export class FieldsRoute {
             `${this.path}/:fieldId/availability`,
             validateRequest(z.object({ query: getAvailabilitySchema })),
             this.controller.getAvailability
+        );
+        this.router.put(
+            `${this.path}/:id/schedules`,
+            authMiddleware,
+            canManageField,
+            validateRequest(z.object({ body: upsertFieldSchedulesSchema })),
+            this.controller.upsertSchedules
+        );
+        this.router.get(
+            `${this.path}/:id/blocks`,
+            authMiddleware,
+            canManageField,
+            this.controller.getBlocks
+        );
+        this.router.post(
+            `${this.path}/:id/blocks`,
+            authMiddleware,
+            canManageField,
+            validateRequest(z.object({ body: createFieldBlockSchema })),
+            this.controller.createBlock
+        );
+        this.router.delete(
+            `${this.path}/:id/blocks/:blockId`,
+            authMiddleware,
+            canManageField,
+            this.controller.deleteBlock
+        );
+        this.router.post(
+            `${this.path}/:id/pricing-rules`,
+            authMiddleware,
+            canManageField,
+            validateRequest(z.object({ body: fieldPricingRuleSchema })),
+            this.controller.createPricingRule
+        );
+        this.router.put(
+            `${this.path}/:id/pricing-rules/:ruleId`,
+            authMiddleware,
+            canManageField,
+            validateRequest(z.object({ body: fieldPricingRuleSchema })),
+            this.controller.updatePricingRule
+        );
+        this.router.delete(
+            `${this.path}/:id/pricing-rules/:ruleId`,
+            authMiddleware,
+            canManageField,
+            this.controller.deletePricingRule
         );
     }
 }

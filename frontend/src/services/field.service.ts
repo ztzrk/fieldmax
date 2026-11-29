@@ -1,5 +1,11 @@
 import { api } from "@/lib/api";
-import { FieldFormSchema, FieldQuerySchema } from "@fieldmax/shared";
+import {
+    CreateFieldBlock,
+    FieldFormSchema,
+    FieldPricingRuleInput,
+    FieldQuerySchema,
+    UpsertFieldSchedules,
+} from "@fieldmax/shared";
 
 const FieldService = {
     getAll: async (params?: FieldQuerySchema | Record<string, any>) => {
@@ -81,14 +87,57 @@ const FieldService = {
     getAvailability: async (
         fieldId: string,
         date: string,
-        excludeBookingId?: string
+        excludeBookingId?: string,
+        includeMeta?: boolean
     ) => {
         const response = await api.get(`/fields/${fieldId}/availability`, {
             params: {
                 date,
                 ...(excludeBookingId ? { excludeBookingId } : {}),
+                ...(includeMeta ? { includeMeta: "true" } : {}),
             },
         });
+        return response.data;
+    },
+    upsertSchedules: async (fieldId: string, data: UpsertFieldSchedules) => {
+        const response = await api.put(`/fields/${fieldId}/schedules`, data);
+        return response.data;
+    },
+    createBlock: async (fieldId: string, data: CreateFieldBlock) => {
+        const response = await api.post(`/fields/${fieldId}/blocks`, data);
+        return response.data;
+    },
+    deleteBlock: async (fieldId: string, blockId: string) => {
+        const response = await api.delete(
+            `/fields/${fieldId}/blocks/${blockId}`
+        );
+        return response.data;
+    },
+    createPricingRule: async (
+        fieldId: string,
+        data: FieldPricingRuleInput
+    ) => {
+        const response = await api.post(
+            `/fields/${fieldId}/pricing-rules`,
+            data
+        );
+        return response.data;
+    },
+    updatePricingRule: async (
+        fieldId: string,
+        ruleId: string,
+        data: FieldPricingRuleInput
+    ) => {
+        const response = await api.put(
+            `/fields/${fieldId}/pricing-rules/${ruleId}`,
+            data
+        );
+        return response.data;
+    },
+    deletePricingRule: async (fieldId: string, ruleId: string) => {
+        const response = await api.delete(
+            `/fields/${fieldId}/pricing-rules/${ruleId}`
+        );
         return response.data;
     },
 };

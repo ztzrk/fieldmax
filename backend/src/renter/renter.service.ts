@@ -8,8 +8,10 @@ import {
     ValidationError,
 } from "../utils/errors";
 import {
+    calculateSlotPricing,
     combineBookingDateAndTime,
     formatPrismaTimeHM,
+    getMinutesFromTimeDate,
     MAX_RESCHEDULES_PER_BOOKING,
 } from "../utils/bookingSchedule";
 import {
@@ -216,35 +218,24 @@ export class RenterService {
         }
 
         const now = new Date();
-        const bookingDateStr = booking.bookingDate.toISOString().split("T")[0];
-        const startH = booking.startTime
-            .getUTCHours()
-            .toString()
-            .padStart(2, "0");
-        const startM = booking.startTime
-            .getUTCMinutes()
-            .toString()
-            .padStart(2, "0");
-        const endH = booking.endTime
-            .getUTCHours()
-            .toString()
-            .padStart(2, "0");
-        const endM = booking.endTime
-            .getUTCMinutes()
-            .toString()
-            .padStart(2, "0");
-
-        const startDateTime = new Date(
-            `${bookingDateStr}T${startH}:${startM}:00.000+07:00`
+        const startDateTime = combineBookingDateAndTime(
+            booking.bookingDate,
+            booking.startTime,
+            booking.endMinute > 0 ? booking.startMinute : undefined
         );
-        const endDateTime = new Date(
-            `${bookingDateStr}T${endH}:${endM}:00.000+07:00`
+        const endDateTime = combineBookingDateAndTime(
+            booking.bookingDate,
+            booking.endTime,
+            booking.endMinute > 0 ? booking.endMinute : undefined
         );
         const earliestCheckIn = new Date(
             startDateTime.getTime() - 15 * 60 * 1000
         );
 
         if (now < earliestCheckIn) {
+            const bookingDateStr = booking.bookingDate
+                .toISOString()
+                .split("T")[0];
             const openCheckInWib = new Date(
                 earliestCheckIn.getTime() + 7 * 60 * 60 * 1000
             )
@@ -1046,9 +1037,14 @@ export class RenterService {
                     }
 
                     const now = new Date();
+                    const bookingStartMinute =
+                        booking.endMinute > 0
+                            ? booking.startMinute
+                            : getMinutesFromTimeDate(booking.startTime, false);
                     const oldStart = combineBookingDateAndTime(
                         booking.bookingDate,
-                        booking.startTime
+                        booking.startTime,
+                        bookingStartMinute
                     );
                     if (oldStart <= now) {
                         await tx.rescheduleRequest.update({
@@ -1060,13 +1056,70 @@ export class RenterService {
                         );
                     }
 
+                    const newStartMin =
+                        request.newEndMinute > 0
+                            ? request.newStartMinute
+                            : getMinutesFromTimeDate(
+                                  request.newStartTime,
+                                  false
+                              );
+                    const newEndMin =
+                        request.newEndMinute > 0
+                            ? request.newEndMinute
+                            : getMinutesFromTimeDate(
+                                  request.newEndTime,
+                                  true,
+                                  newStartMin
+                              );
+
                     const newStart = combineBookingDateAndTime(
                         request.newBookingDate,
-                        request.newStartTime
+                        request.newStartTime,
+                        newStartMin
                     );
                     if (newStart <= now) {
                         throw new ValidationError(
                             "Jadwal baru yang diajukan sudah terlewat."
+                        );
+                    }
+
+                    const durationHours = Math.round(
+                        (newEndMin - newStartMin) / 60
+                    );
+                    const {
+                        totalPrice: currentNewTotalPrice,
+                        breakdown: currentNewBreakdown,
+                    } = await calculateSlotPricing(
+                        booking.fieldId,
+                        booking.field.pricePerHour,
+                        request.newBookingDate.getUTCDay(),
+                        newStartMin,
+                        durationHours
+                    );
+
+                    if (currentNewTotalPrice > booking.totalPrice) {
+                        throw new ValidationError(
+                            "Tarif pada jadwal baru saat ini melebihi total pembayaran awal. Silakan tolak pengajuan ini."
+                        );
+                    }
+
+                    const activeBlock = await tx.fieldBlock.findFirst({
+                        where: {
+                            fieldId: booking.fieldId,
+                            blockDate: request.newBookingDate,
+                            OR: [
+                                { isFullDay: true },
+                                {
+                                    startMinute: { lt: newEndMin },
+                                    endMinute: { gt: newStartMin },
+                                },
+                            ],
+                        },
+                    });
+
+                    if (activeBlock) {
+                        throw new ConflictError(
+                            "Slot waktu baru sedang diblokir atau dalam pemeliharaan. Silakan tolak pengajuan ini."
                         );
                     }
 
@@ -1076,8 +1129,8 @@ export class RenterService {
                             fieldId: booking.fieldId,
                             bookingDate: request.newBookingDate,
                             status: { in: ["CONFIRMED", "PENDING"] },
-                            startTime: { lt: request.newEndTime },
-                            endTime: { gt: request.newStartTime },
+                            startMinute: { lt: newEndMin },
+                            endMinute: { gt: newStartMin },
                         },
                     });
 
@@ -1093,6 +1146,10 @@ export class RenterService {
                             bookingDate: request.newBookingDate,
                             startTime: request.newStartTime,
                             endTime: request.newEndTime,
+                            startMinute: newStartMin,
+                            endMinute: newEndMin,
+                            priceBreakdown:
+                                currentNewBreakdown as unknown as Prisma.InputJsonValue,
                             rescheduleCount: { increment: 1 },
                             lastRescheduledAt: now,
                         },

@@ -1,12 +1,32 @@
 import { z } from "zod";
 import { csvEnumArray, csvStringArray } from "./pagination.js";
 
-export const venueScheduleSchema = z.object({
-    id: z.string().uuid().optional(),
-    dayOfWeek: z.number().int().min(0).max(6),
-    openTime: z.string(),
-    closeTime: z.string(),
-});
+function timeStrToMinutes(val: string): number {
+    const [h, m] = val.split(":").map(Number);
+    return h * 60 + m;
+}
+
+const openTimeRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
+const closeTimeRegex = /^(?:([01]\d|2[0-3]):[0-5]\d|24:00)$/;
+
+export const venueScheduleSchema = z
+    .object({
+        id: z.string().uuid().optional(),
+        dayOfWeek: z.number().int().min(0).max(6),
+        openTime: z
+            .string()
+            .regex(openTimeRegex, "Format jam buka harus HH:mm (00:00-23:59)"),
+        closeTime: z
+            .string()
+            .regex(closeTimeRegex, "Format jam tutup harus HH:mm (00:00-24:00)"),
+    })
+    .refine(
+        (data) => timeStrToMinutes(data.closeTime) > timeStrToMinutes(data.openTime),
+        {
+            message: "Jam tutup harus lebih besar dari jam buka",
+            path: ["closeTime"],
+        }
+    );
 
 export type VenueSchedule = z.infer<typeof venueScheduleSchema>;
 
@@ -15,6 +35,8 @@ export const venueScheduleResponseSchema = z.object({
     dayOfWeek: z.number().int().min(0).max(6),
     openTime: z.union([z.string(), z.date()]),
     closeTime: z.union([z.string(), z.date()]),
+    openMinute: z.number().int().optional(),
+    closeMinute: z.number().int().optional(),
 });
 
 export type VenueScheduleResponse = z.infer<typeof venueScheduleResponseSchema>;
