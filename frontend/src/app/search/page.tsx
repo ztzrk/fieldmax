@@ -1,20 +1,25 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
-import { useGetAllFields } from "@/hooks/useFields";
-import { useGetPublicVenues } from "@/hooks/useVenues";
+import { ArrowRight, MapPin, Search, Trophy } from "lucide-react";
+import { useInfinitePublicFields } from "@/hooks/useFields";
+import { useInfinitePublicVenues } from "@/hooks/useVenues";
 import { useDebounce } from "@/hooks/useDebounce";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
 import { FieldResponseSchema } from "@/lib/schema/field.schema";
 import { FieldCard } from "@/components/fields/FieldCard";
+import { FieldCardSkeleton } from "@/components/fields/FieldCardSkeleton";
 import { VenueCard } from "@/components/venues/VenueCard";
+import { ProgressiveLoadMore } from "@/components/shared/ProgressiveLoadMore";
 import { SearchHeader } from "./components/SearchHeader";
-import { Search, MapPin, Trophy } from "lucide-react";
+
+const BATCH_SIZE = 12;
 
 function ResultsGrid({ children }: { children: React.ReactNode }) {
     return (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-6">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
             {children}
         </div>
     );
@@ -30,7 +35,7 @@ function EmptyState({
     description: string;
 }) {
     return (
-        <div className="flex flex-col items-center justify-center p-8 text-center bg-muted/20 border border-border/50 rounded-xl my-4">
+        <div className="flex flex-col items-center justify-center p-8 text-center bg-card border border-dashed border-border rounded-2xl my-4">
             <div className="w-12 h-12 rounded-full bg-muted flex items-center justify-center mb-3">
                 <Icon className="h-6 w-6 text-muted-foreground" />
             </div>
@@ -54,32 +59,43 @@ function SearchContent() {
         typeParam === "venues"
             ? "venues"
             : typeParam === "fields"
-            ? "fields"
-            : "all"
+              ? "fields"
+              : "all"
     );
     const router = useRouter();
 
-    // Fetch Fields server-side with debounced search
-    const { data: fieldsData, isLoading: isFieldsLoading } = useGetAllFields(
-        1,
-        50,
-        debouncedSearch.length > 0 ? debouncedSearch : undefined,
-        "APPROVED",
-        false
+    const searchQuery =
+        debouncedSearch.trim().length > 0 ? debouncedSearch.trim() : undefined;
+
+    const {
+        data: fieldsData,
+        isLoading: isFieldsLoading,
+        isFetchingNextPage: isFetchingNextFields,
+        hasNextPage: hasNextFields,
+        fetchNextPage: fetchNextFields,
+    } = useInfinitePublicFields(BATCH_SIZE, searchQuery, false);
+
+    const {
+        data: venuesData,
+        isLoading: isVenuesLoading,
+        isFetchingNextPage: isFetchingNextVenues,
+        hasNextPage: hasNextVenues,
+        fetchNextPage: fetchNextVenues,
+    } = useInfinitePublicVenues(BATCH_SIZE, searchQuery);
+
+    const fieldsList = useMemo<FieldResponseSchema[]>(
+        () => fieldsData?.pages.flatMap((page) => page.data) ?? [],
+        [fieldsData]
+    );
+    const venuesList = useMemo(
+        () => venuesData?.pages.flatMap((page) => page.data) ?? [],
+        [venuesData]
     );
 
-    // Fetch Venues server-side with debounced search
-    const { data: venuesData, isLoading: isVenuesLoading } = useGetPublicVenues(
-        1,
-        50,
-        debouncedSearch.length > 0 ? debouncedSearch : undefined
-    );
-
-    const venuesList = venuesData?.data || [];
-    const fieldsList = fieldsData?.data || [];
-
-    const totalFields = fieldsData?.meta?.total ?? fieldsList.length;
-    const totalVenues = venuesData?.meta?.total ?? venuesList.length;
+    const totalFields = fieldsData?.pages[0]?.meta?.total ?? fieldsList.length;
+    const totalVenues = venuesData?.pages[0]?.meta?.total ?? venuesList.length;
+    const loadedFieldPages = fieldsData?.pages.length ?? 0;
+    const loadedVenuePages = venuesData?.pages.length ?? 0;
 
     const handleSearch = (e: React.KeyboardEvent<HTMLInputElement>) => {
         if (e.key === "Enter") {
@@ -90,6 +106,9 @@ function SearchContent() {
         }
     };
 
+    const previewFields = fieldsList.slice(0, 8);
+    const previewVenues = venuesList.slice(0, 8);
+
     return (
         <div className="flex min-h-screen flex-col bg-background">
             <SearchHeader
@@ -98,7 +117,7 @@ function SearchContent() {
                 onSearchSubmit={handleSearch}
             />
 
-            <main className="flex-1 w-full max-w-[1400px] mx-auto px-4 py-8">
+            <div className="flex-1 w-full max-w-[1400px] mx-auto px-4 md:px-6 py-8">
                 <div className="flex flex-col gap-2 mb-8">
                     <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
                         {debouncedSearch
@@ -106,7 +125,8 @@ function SearchContent() {
                             : "Pencarian Lapangan & Venue"}
                     </h1>
                     <p className="text-sm text-muted-foreground">
-                        Temukan lapangan olahraga terbaik di sekitar Anda dengan ketersediaan jadwal real-time.
+                        Temukan lapangan olahraga dan venue sesuai kata kunci
+                        pencarian Anda.
                     </p>
                 </div>
 
@@ -117,36 +137,52 @@ function SearchContent() {
                     className="w-full"
                 >
                     <TabsList className="mb-8">
-                        <TabsTrigger value="all">
+                        <TabsTrigger value="all" className="tabular-nums">
                             Semua Hasil ({totalFields + totalVenues})
                         </TabsTrigger>
-                        <TabsTrigger value="fields">
+                        <TabsTrigger value="fields" className="tabular-nums">
                             Lapangan ({totalFields})
                         </TabsTrigger>
-                        <TabsTrigger value="venues">
+                        <TabsTrigger value="venues" className="tabular-nums">
                             Venue ({totalVenues})
                         </TabsTrigger>
                     </TabsList>
 
                     <TabsContent value="all" className="space-y-10">
-                        {/* Fields Section */}
+                        {/* Fields Preview Section */}
                         <div className="space-y-4">
-                            <div className="flex items-center justify-between border-b pb-2">
-                                <h2 className="text-lg font-semibold flex items-center gap-2">
+                            <div className="flex items-center justify-between border-b border-border pb-2">
+                                <h2 className="text-lg font-semibold flex items-center gap-2 tabular-nums">
                                     <Trophy className="h-5 w-5 text-primary" />
                                     Lapangan ({totalFields})
                                 </h2>
+                                {totalFields > previewFields.length && (
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => setActiveTab("fields")}
+                                        className="gap-1.5 text-xs font-semibold text-primary"
+                                    >
+                                        Lihat semua lapangan
+                                        <ArrowRight className="h-3.5 w-3.5" />
+                                    </Button>
+                                )}
                             </div>
-                            {fieldsList.length > 0 ? (
+                            {isFieldsLoading ? (
                                 <ResultsGrid>
-                                    {fieldsList.map(
-                                        (field: FieldResponseSchema) => (
-                                            <FieldCard
-                                                key={field.id}
-                                                field={field}
-                                            />
-                                        )
-                                    )}
+                                    {Array.from({ length: 8 }).map((_, i) => (
+                                        <FieldCardSkeleton key={i} />
+                                    ))}
+                                </ResultsGrid>
+                            ) : previewFields.length > 0 ? (
+                                <ResultsGrid>
+                                    {previewFields.map((field) => (
+                                        <FieldCard
+                                            key={field.id}
+                                            field={field}
+                                        />
+                                    ))}
                                 </ResultsGrid>
                             ) : (
                                 <EmptyState
@@ -161,17 +197,35 @@ function SearchContent() {
                             )}
                         </div>
 
-                        {/* Venues Section */}
+                        {/* Venues Preview Section */}
                         <div className="space-y-4">
-                            <div className="flex items-center justify-between border-b pb-2">
-                                <h2 className="text-lg font-semibold flex items-center gap-2">
+                            <div className="flex items-center justify-between border-b border-border pb-2">
+                                <h2 className="text-lg font-semibold flex items-center gap-2 tabular-nums">
                                     <MapPin className="h-5 w-5 text-primary" />
-                                    Venue & Lokasi ({totalVenues})
+                                    Venue &amp; Lokasi ({totalVenues})
                                 </h2>
+                                {totalVenues > previewVenues.length && (
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        onClick={() => setActiveTab("venues")}
+                                        className="gap-1.5 text-xs font-semibold text-primary"
+                                    >
+                                        Lihat semua venue
+                                        <ArrowRight className="h-3.5 w-3.5" />
+                                    </Button>
+                                )}
                             </div>
-                            {venuesList.length > 0 ? (
+                            {isVenuesLoading ? (
                                 <ResultsGrid>
-                                    {venuesList.map((venue) => (
+                                    {Array.from({ length: 8 }).map((_, i) => (
+                                        <FieldCardSkeleton key={i} />
+                                    ))}
+                                </ResultsGrid>
+                            ) : previewVenues.length > 0 ? (
+                                <ResultsGrid>
+                                    {previewVenues.map((venue) => (
                                         <VenueCard
                                             key={venue.id}
                                             venue={venue}
@@ -193,17 +247,44 @@ function SearchContent() {
                     </TabsContent>
 
                     <TabsContent value="fields">
-                        {fieldsList.length > 0 ? (
+                        {isFieldsLoading ? (
                             <ResultsGrid>
-                                {fieldsList.map(
-                                    (field: FieldResponseSchema) => (
+                                {Array.from({ length: BATCH_SIZE }).map(
+                                    (_, i) => (
+                                        <FieldCardSkeleton key={i} />
+                                    )
+                                )}
+                            </ResultsGrid>
+                        ) : fieldsList.length > 0 ? (
+                            <>
+                                <ResultsGrid>
+                                    {fieldsList.map((field) => (
                                         <FieldCard
                                             key={field.id}
                                             field={field}
                                         />
-                                    )
-                                )}
-                            </ResultsGrid>
+                                    ))}
+                                    {isFetchingNextFields &&
+                                        Array.from({ length: 4 }).map(
+                                            (_, i) => (
+                                                <FieldCardSkeleton
+                                                    key={`next-search-field-${i}`}
+                                                />
+                                            )
+                                        )}
+                                </ResultsGrid>
+                                <ProgressiveLoadMore
+                                    loadedCount={fieldsList.length}
+                                    totalCount={totalFields}
+                                    loadedPages={loadedFieldPages}
+                                    hasNextPage={Boolean(hasNextFields)}
+                                    isFetchingNextPage={isFetchingNextFields}
+                                    onLoadMore={() => fetchNextFields()}
+                                    itemLabel="lapangan"
+                                    batchSize={BATCH_SIZE}
+                                    maxAutoLoads={2}
+                                />
+                            </>
                         ) : (
                             <EmptyState
                                 icon={Trophy}
@@ -218,12 +299,44 @@ function SearchContent() {
                     </TabsContent>
 
                     <TabsContent value="venues">
-                        {venuesList.length > 0 ? (
+                        {isVenuesLoading ? (
                             <ResultsGrid>
-                                {venuesList.map((venue) => (
-                                    <VenueCard key={venue.id} venue={venue} />
-                                ))}
+                                {Array.from({ length: BATCH_SIZE }).map(
+                                    (_, i) => (
+                                        <FieldCardSkeleton key={i} />
+                                    )
+                                )}
                             </ResultsGrid>
+                        ) : venuesList.length > 0 ? (
+                            <>
+                                <ResultsGrid>
+                                    {venuesList.map((venue) => (
+                                        <VenueCard
+                                            key={venue.id}
+                                            venue={venue}
+                                        />
+                                    ))}
+                                    {isFetchingNextVenues &&
+                                        Array.from({ length: 4 }).map(
+                                            (_, i) => (
+                                                <FieldCardSkeleton
+                                                    key={`next-search-venue-${i}`}
+                                                />
+                                            )
+                                        )}
+                                </ResultsGrid>
+                                <ProgressiveLoadMore
+                                    loadedCount={venuesList.length}
+                                    totalCount={totalVenues}
+                                    loadedPages={loadedVenuePages}
+                                    hasNextPage={Boolean(hasNextVenues)}
+                                    isFetchingNextPage={isFetchingNextVenues}
+                                    onLoadMore={() => fetchNextVenues()}
+                                    itemLabel="tempat olahraga"
+                                    batchSize={BATCH_SIZE}
+                                    maxAutoLoads={2}
+                                />
+                            </>
                         ) : (
                             <EmptyState
                                 icon={MapPin}
@@ -237,14 +350,20 @@ function SearchContent() {
                         )}
                     </TabsContent>
                 </Tabs>
-            </main>
+            </div>
         </div>
     );
 }
 
 export default function SearchPage() {
     return (
-        <Suspense fallback={<div className="p-8 text-center text-muted-foreground">Memuat pencarian...</div>}>
+        <Suspense
+            fallback={
+                <div className="p-8 text-center text-muted-foreground">
+                    Memuat pencarian...
+                </div>
+            }
+        >
             <SearchContent />
         </Suspense>
     );

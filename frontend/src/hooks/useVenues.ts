@@ -1,5 +1,6 @@
 import {
     useQuery,
+    useInfiniteQuery,
     useMutation,
     useQueryClient,
     keepPreviousData,
@@ -82,6 +83,43 @@ export function useGetPublicVenues(
             return venuesPublicPaginatedResponseSchema.parse(data);
         },
         placeholderData: keepPreviousData,
+    });
+}
+
+export function useInfinitePublicVenues(
+    limit: number = 12,
+    search?: string,
+    sortBy?: string,
+    sortOrder?: "asc" | "desc",
+    sportTypeId?: string
+) {
+    return useInfiniteQuery({
+        queryKey: [
+            "public-venues-infinite",
+            {
+                limit,
+                search,
+                sortBy,
+                sortOrder,
+                sportTypeId,
+            },
+        ],
+        initialPageParam: 1,
+        queryFn: async ({ pageParam }) => {
+            const data = await VenueService.getAllPublic({
+                page: pageParam,
+                limit,
+                search,
+                sortBy,
+                sortOrder,
+                sportTypeId,
+            });
+            return venuesPublicPaginatedResponseSchema.parse(data);
+        },
+        getNextPageParam: (lastPage) =>
+            lastPage.meta.page < lastPage.meta.totalPages
+                ? lastPage.meta.page + 1
+                : undefined,
     });
 }
 

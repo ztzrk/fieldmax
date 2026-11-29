@@ -1,5 +1,19 @@
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
-import RenterService from "@/services/renter.service";
+import {
+    useQuery,
+    useInfiniteQuery,
+    keepPreviousData,
+} from "@tanstack/react-query";
+import RenterService, { PublicRenterItem } from "@/services/renter.service";
+
+interface PublicRentersPageResponse {
+    data: PublicRenterItem[];
+    meta: {
+        total: number;
+        page: number;
+        limit: number;
+        totalPages: number;
+    };
+}
 
 export const useGetPublicRenters = (
     page: number = 1,
@@ -10,6 +24,26 @@ export const useGetPublicRenters = (
         queryKey: ["public-renters", { page, limit, search }],
         queryFn: () => RenterService.getPublicRenters({ page, limit, search }),
         placeholderData: keepPreviousData,
+    });
+};
+
+export const useInfinitePublicRenters = (
+    limit: number = 12,
+    search?: string
+) => {
+    return useInfiniteQuery<PublicRentersPageResponse>({
+        queryKey: ["public-renters-infinite", { limit, search }],
+        initialPageParam: 1,
+        queryFn: ({ pageParam }) =>
+            RenterService.getPublicRenters({
+                page: pageParam as number,
+                limit,
+                search,
+            }),
+        getNextPageParam: (lastPage) =>
+            lastPage.meta.page < lastPage.meta.totalPages
+                ? lastPage.meta.page + 1
+                : undefined,
     });
 };
 

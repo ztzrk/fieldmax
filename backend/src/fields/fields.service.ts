@@ -29,27 +29,32 @@ export class FieldsService {
     private buildOrderBy(
         sortBy?: string,
         sortOrder?: "asc" | "desc"
-    ): Prisma.FieldOrderByWithRelationInput {
-        if (!sortBy || !sortOrder) {
-            return { venue: { name: "asc" } };
+    ): Prisma.FieldOrderByWithRelationInput[] {
+        let primary: Prisma.FieldOrderByWithRelationInput = {
+            venue: { name: "asc" },
+        };
+        if (sortBy && sortOrder) {
+            if (sortBy === "venue.name" || sortBy === "venue_name") {
+                primary = { venue: { name: sortOrder } };
+            } else if (
+                sortBy === "sportType.name" ||
+                sortBy === "sportType_name"
+            ) {
+                primary = { sportType: { name: sortOrder } };
+            } else {
+                const allowedFields = [
+                    "name",
+                    "pricePerHour",
+                    "isClosed",
+                    "status",
+                    "createdAt",
+                ];
+                if (allowedFields.includes(sortBy)) {
+                    primary = { [sortBy]: sortOrder };
+                }
+            }
         }
-        if (sortBy === "venue.name" || sortBy === "venue_name") {
-            return { venue: { name: sortOrder } };
-        }
-        if (sortBy === "sportType.name" || sortBy === "sportType_name") {
-            return { sportType: { name: sortOrder } };
-        }
-        const allowedFields = [
-            "name",
-            "pricePerHour",
-            "isClosed",
-            "status",
-            "createdAt",
-        ];
-        if (allowedFields.includes(sortBy)) {
-            return { [sortBy]: sortOrder };
-        }
-        return { venue: { name: "asc" } };
+        return [primary, { name: "asc" }, { id: "asc" }];
     }
 
     public async findAll(query: Pagination) {

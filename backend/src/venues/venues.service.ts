@@ -10,28 +10,30 @@ export class VenuesService {
     private buildOrderBy(
         sortBy?: string,
         sortOrder?: "asc" | "desc"
-    ): Prisma.VenueOrderByWithRelationInput {
-        if (!sortBy || !sortOrder) {
-            return { createdAt: "desc" };
+    ): Prisma.VenueOrderByWithRelationInput[] {
+        let primary: Prisma.VenueOrderByWithRelationInput = {
+            createdAt: "desc",
+        };
+        if (sortBy && sortOrder) {
+            if (sortBy === "renter" || sortBy === "renter_fullName") {
+                primary = { renter: { fullName: sortOrder } };
+            } else if (sortBy === "fields") {
+                primary = { fields: { _count: sortOrder } };
+            } else {
+                const allowedFields = [
+                    "name",
+                    "address",
+                    "district",
+                    "city",
+                    "status",
+                    "createdAt",
+                ];
+                if (allowedFields.includes(sortBy)) {
+                    primary = { [sortBy]: sortOrder };
+                }
+            }
         }
-        if (sortBy === "renter" || sortBy === "renter_fullName") {
-            return { renter: { fullName: sortOrder } };
-        }
-        if (sortBy === "fields") {
-            return { fields: { _count: sortOrder } };
-        }
-        const allowedFields = [
-            "name",
-            "address",
-            "district",
-            "city",
-            "status",
-            "createdAt",
-        ];
-        if (allowedFields.includes(sortBy)) {
-            return { [sortBy]: sortOrder };
-        }
-        return { createdAt: "desc" };
+        return [primary, { id: "asc" }];
     }
 
     private buildSearchWhere(

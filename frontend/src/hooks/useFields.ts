@@ -10,6 +10,7 @@ import FieldService from "@/services/field.service";
 import {
     useMutation,
     useQuery,
+    useInfiniteQuery,
     useQueryClient,
     keepPreviousData,
 } from "@tanstack/react-query";
@@ -64,6 +65,56 @@ export function useGetPublicFields(
             return fieldsPaginatedResponseSchema.parse(data);
         },
         placeholderData: keepPreviousData,
+    });
+}
+
+export function useInfinitePublicFields(
+    limit: number = 12,
+    search?: string,
+    isClosed?: boolean | string | string[],
+    sportTypeId?: string | string[],
+    sortBy?: string,
+    sortOrder?: "asc" | "desc",
+    minPrice?: number,
+    maxPrice?: number
+) {
+    const isClosedParam = toCsvParam(isClosed);
+    const sportTypeIdParam = toCsvParam(sportTypeId);
+
+    return useInfiniteQuery({
+        queryKey: [
+            "public-fields-infinite",
+            {
+                limit,
+                search,
+                isClosed: isClosedParam,
+                sportTypeId: sportTypeIdParam,
+                sortBy,
+                sortOrder,
+                minPrice,
+                maxPrice,
+            },
+        ],
+        initialPageParam: 1,
+        queryFn: async ({ pageParam }) => {
+            const data = await FieldService.getAllPublic({
+                page: pageParam,
+                limit,
+                search,
+                status: "APPROVED",
+                isClosed: isClosedParam,
+                sportTypeId: sportTypeIdParam,
+                sortBy,
+                sortOrder,
+                minPrice,
+                maxPrice,
+            });
+            return fieldsPaginatedResponseSchema.parse(data);
+        },
+        getNextPageParam: (lastPage) =>
+            lastPage.meta.page < lastPage.meta.totalPages
+                ? lastPage.meta.page + 1
+                : undefined,
     });
 }
 
