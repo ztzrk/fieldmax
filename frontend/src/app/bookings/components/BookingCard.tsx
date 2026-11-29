@@ -220,6 +220,20 @@ export function BookingCard({ booking, onReview, isPast }: BookingCardProps) {
 
                     {/* Actions Row */}
                     <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                        {booking.refund && (
+                            <span
+                                className={cn(
+                                    "inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full border",
+                                    booking.refund.status === "PROCESSED"
+                                        ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
+                                        : "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                                )}
+                            >
+                                {booking.refund.status === "PROCESSED"
+                                    ? "Dana Dikembalikan"
+                                    : "Menunggu Refund"}
+                            </span>
+                        )}
                         {hasPendingReschedule && (
                             <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 border border-amber-500/20">
                                 <CalendarClock className="w-3 h-3" />

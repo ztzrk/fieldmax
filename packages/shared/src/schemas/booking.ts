@@ -32,6 +32,14 @@ export const RescheduleStatus = {
 export type RescheduleStatusType =
     (typeof RescheduleStatus)[keyof typeof RescheduleStatus];
 
+export const RefundStatus = {
+    PENDING: "PENDING",
+    PROCESSED: "PROCESSED",
+} as const;
+
+export type RefundStatusType =
+    (typeof RefundStatus)[keyof typeof RefundStatus];
+
 export const createBookingSchema = z.object({
     fieldId: z.string().uuid("Invalid Field ID"),
     bookingDate: z
@@ -72,10 +80,81 @@ export const bookingQuerySchema = z.object({
 export type BookingQuerySchema = z.infer<typeof bookingQuerySchema>;
 
 export const cancelBookingSchema = z.object({
-    reason: z.string().optional(),
+    reason: z.string().max(500, "Alasan maksimal 500 karakter").optional(),
+    bankName: z.string().trim().max(80).optional(),
+    accountNumber: z.string().trim().max(50).optional(),
+    accountHolderName: z.string().trim().max(100).optional(),
 });
 
 export type CancelBooking = z.infer<typeof cancelBookingSchema>;
+
+export const renterCancelBookingSchema = z.object({
+    reason: z
+        .string()
+        .trim()
+        .min(5, "Alasan pembatalan wajib diisi minimal 5 karakter")
+        .max(500, "Alasan maksimal 500 karakter"),
+});
+
+export type RenterCancelBooking = z.infer<typeof renterCancelBookingSchema>;
+
+export const submitRefundAccountSchema = z.object({
+    bankName: z
+        .string()
+        .trim()
+        .min(2, "Nama bank atau e-wallet wajib diisi")
+        .max(80),
+    accountNumber: z
+        .string()
+        .trim()
+        .min(4, "Nomor rekening atau e-wallet wajib diisi")
+        .max(50),
+    accountHolderName: z
+        .string()
+        .trim()
+        .min(2, "Nama pemilik rekening wajib diisi")
+        .max(100),
+});
+
+export type SubmitRefundAccount = z.infer<typeof submitRefundAccountSchema>;
+
+export const processRefundSchema = z.object({
+    refundReference: z
+        .string()
+        .trim()
+        .min(1, "Nomor referensi / bukti transfer wajib diisi")
+        .max(120),
+    adminNote: z.string().trim().max(500).optional(),
+});
+
+export type ProcessRefund = z.infer<typeof processRefundSchema>;
+
+export const refundQuerySchema = z.object({
+    page: z.coerce.number().int().min(1).optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+    status: csvEnumArray(["PENDING", "PROCESSED"]),
+    search: z.string().optional(),
+});
+
+export type RefundQuerySchema = z.infer<typeof refundQuerySchema>;
+
+export const bookingRefundResponseSchema = z.object({
+    id: z.string().uuid(),
+    bookingId: z.string().uuid(),
+    amount: z.number(),
+    status: z.enum(["PENDING", "PROCESSED"]),
+    bankName: z.string().nullable().optional(),
+    accountNumber: z.string().nullable().optional(),
+    accountHolderName: z.string().nullable().optional(),
+    refundReference: z.string().nullable().optional(),
+    adminNote: z.string().nullable().optional(),
+    processedById: z.string().uuid().nullable().optional(),
+    processedAt: z.string().nullable().optional(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+});
+
+export type BookingRefundResponse = z.infer<typeof bookingRefundResponseSchema>;
 
 export const rescheduleBookingSchema = z.object({
     bookingDate: z
@@ -180,6 +259,11 @@ export const bookingResponseSchema = z.object({
     checkedInAt: z.string().nullable().optional(),
     rescheduleCount: z.number().optional(),
     lastRescheduledAt: z.string().nullable().optional(),
+    cancelledAt: z.string().nullable().optional(),
+    cancelledById: z.string().uuid().nullable().optional(),
+    cancelledByRole: z.enum(["USER", "RENTER", "ADMIN"]).nullable().optional(),
+    cancellationReason: z.string().nullable().optional(),
+    refund: bookingRefundResponseSchema.nullable().optional(),
     rescheduleRequests: z.array(rescheduleRequestResponseSchema).optional(),
     snapToken: z.string().nullable().optional(),
     paymentStatus: z.enum(["PENDING", "PAID", "EXPIRED", "FAILED"]).optional(),

@@ -14,7 +14,10 @@ import {
     AvailabilityDetails,
     BookingFormSchema,
     BookingQuerySchema,
+    CancelBooking,
+    ProcessRefund,
     RescheduleBooking,
+    SubmitRefundAccount,
 } from "@/lib/schema/booking.schema";
 import { queryKeys } from "@/lib/queryKeys";
 import { toCsvParam } from "@/lib/utils";
@@ -319,6 +322,146 @@ export function useRejectRescheduleRequest() {
                     error,
                     "Gagal menolak pengajuan perubahan jadwal."
                 )
+            );
+        },
+    });
+}
+
+export function useCancelBooking(bookingId: string) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (data?: CancelBooking) =>
+            BookingService.cancel(bookingId, data),
+        onSuccess: (_, variables) => {
+            toast.success(
+                variables?.bankName
+                    ? "Pemesanan dibatalkan & pengajuan refund telah dibuat."
+                    : "Pemesanan berhasil dibatalkan."
+            );
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.bookings._def,
+            });
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.bookings.detail(bookingId),
+            });
+            queryClient.invalidateQueries({
+                queryKey: ["admin-refunds"],
+            });
+        },
+        onError: (error: AxiosError<BackendErrorResponse>) => {
+            toast.error(
+                extractErrorMessage(error, "Gagal membatalkan pemesanan.")
+            );
+        },
+    });
+}
+
+export function useSubmitRefundAccount(bookingId: string) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (data: SubmitRefundAccount) =>
+            BookingService.submitRefundAccount(bookingId, data),
+        onSuccess: () => {
+            toast.success("Data rekening tujuan refund berhasil disimpan.");
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.bookings.detail(bookingId),
+            });
+            queryClient.invalidateQueries({
+                queryKey: ["admin-refunds"],
+            });
+        },
+        onError: (error: AxiosError<BackendErrorResponse>) => {
+            toast.error(
+                extractErrorMessage(
+                    error,
+                    "Gagal menyimpan data rekening tujuan refund."
+                )
+            );
+        },
+    });
+}
+
+export function useRenterCancelBooking() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({
+            bookingId,
+            reason,
+        }: {
+            bookingId: string;
+            reason: string;
+        }) => RenterService.cancelBooking(bookingId, reason),
+        onSuccess: () => {
+            toast.success("Pemesanan berhasil dibatalkan.", {
+                description:
+                    "Pelanggan telah diberitahu melalui email untuk proses refund 100%.",
+            });
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.bookings._def,
+            });
+            queryClient.invalidateQueries({
+                queryKey: ["renter-reschedules"],
+            });
+            queryClient.invalidateQueries({
+                queryKey: ["admin-refunds"],
+            });
+        },
+        onError: (error: AxiosError<BackendErrorResponse>) => {
+            toast.error(
+                extractErrorMessage(error, "Gagal membatalkan pemesanan.")
+            );
+        },
+    });
+}
+
+export function useAdminRefunds(params: {
+    page: number;
+    limit: number;
+    status?: string | string[];
+    search?: string;
+}) {
+    const statusParam = toCsvParam(params.status);
+    return useQuery({
+        queryKey: queryKeys.bookings.adminRefunds({
+            page: params.page,
+            limit: params.limit,
+            status: statusParam,
+            search: params.search,
+        }),
+        queryFn: () =>
+            BookingService.getAllRefunds({
+                page: params.page,
+                limit: params.limit,
+                status: statusParam,
+                search: params.search,
+            }),
+        placeholderData: keepPreviousData,
+        refetchInterval: 60000,
+    });
+}
+
+export function useProcessRefund() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({
+            refundId,
+            data,
+        }: {
+            refundId: string;
+            data: ProcessRefund;
+        }) => BookingService.processRefund(refundId, data),
+        onSuccess: () => {
+            toast.success("Refund berhasil ditandai selesai.");
+            queryClient.invalidateQueries({
+                queryKey: ["admin-refunds"],
+            });
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.bookings._def,
+            });
+        },
+        onError: (error: AxiosError<BackendErrorResponse>) => {
+            toast.error(
+                extractErrorMessage(error, "Gagal memproses pengembalian dana.")
             );
         },
     });

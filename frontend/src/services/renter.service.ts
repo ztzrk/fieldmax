@@ -163,6 +163,12 @@ const RenterService = {
         const response = await api.post("/renter/bookings/check-in", { code });
         return response.data;
     },
+    cancelBooking: async (bookingId: string, reason: string) => {
+        const response = await api.put(`/renter/bookings/${bookingId}/cancel`, {
+            reason,
+        });
+        return response.data;
+    },
     getRescheduleRequests: async (params?: {
         page?: number;
         limit?: number;

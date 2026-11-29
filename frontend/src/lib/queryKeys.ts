@@ -92,6 +92,12 @@ export const queryKeys = {
             status?: string;
             search?: string;
         }) => ["renter-reschedules", params ?? {}] as const,
+        adminRefunds: (params?: {
+            page?: number;
+            limit?: number;
+            status?: string;
+            search?: string;
+        }) => ["admin-refunds", params ?? {}] as const,
         _def: ["bookings"] as const,
     },
     dashboard: {

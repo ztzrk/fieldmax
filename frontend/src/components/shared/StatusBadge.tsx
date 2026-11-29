@@ -72,6 +72,14 @@ export const RESCHEDULE_STATUS_META: Record<
     EXPIRED: { label: "Kedaluwarsa", tone: "neutral" },
 };
 
+export const REFUND_STATUS_META: Record<
+    string,
+    { label: string; tone: StatusTone }
+> = {
+    PENDING: { label: "Menunggu Refund", tone: "warning" },
+    PROCESSED: { label: "Dana Dikembalikan", tone: "success" },
+};
+
 export const USER_ROLE_META: Record<
     string,
     { label: string; tone: StatusTone }

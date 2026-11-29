@@ -6,6 +6,7 @@ import { validateRequest } from "../middleware/validate.middleware";
 import { paginationSchema } from "../schemas/pagination.schema";
 import {
     rejectRescheduleSchema,
+    renterCancelBookingSchema,
     rescheduleQuerySchema,
 } from "../schemas/bookings.schema";
 import { z } from "zod";
@@ -139,6 +140,7 @@ export class RenterRoute {
             `${this.path}/bookings/:id/cancel`,
             authMiddleware,
             renterOnlyMiddleware,
+            validateRequest(z.object({ body: renterCancelBookingSchema })),
             this.controller.cancelBooking
         );
 

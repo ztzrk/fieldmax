@@ -61,8 +61,14 @@ export class RenterController {
     public cancelBooking = asyncHandler(async (req: Request, res: Response) => {
         const renterId = req.user!.id;
         const bookingId = req.params.id;
-        const data = await this.service.cancelBooking(renterId, bookingId);
-        sendSuccess(res, data, "Booking cancelled");
+        const { reason } = req.body as { reason?: string };
+        const data = await this.service.cancelBooking(
+            renterId,
+            bookingId,
+            reason,
+            req.user!
+        );
+        sendSuccess(res, data, "Pemesanan berhasil dibatalkan.");
     });
 
     public completeBooking = asyncHandler(

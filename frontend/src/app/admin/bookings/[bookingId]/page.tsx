@@ -27,6 +27,7 @@ import { use } from "react";
 import {
     BOOKING_STATUS_META,
     PAYMENT_STATUS_META,
+    REFUND_STATUS_META,
     RESCHEDULE_STATUS_META,
     StatusBadge,
 } from "@/components/shared/StatusBadge";
@@ -255,6 +256,88 @@ export default function AdminBookingDetailPage({
                     </div>
                 </CardContent>
             </Card>
+
+            {booking.status === "CANCELLED" && (
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="text-base font-semibold">
+                            Informasi Pembatalan &amp; Refund
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3 text-sm">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <p className="text-xs text-muted-foreground">
+                                    Dibatalkan Oleh
+                                </p>
+                                <p className="font-medium">
+                                    {booking.cancelledByRole === "RENTER"
+                                        ? "Mitra (Renter)"
+                                        : booking.cancelledByRole === "USER"
+                                          ? "Pelanggan (User)"
+                                          : booking.cancelledByRole || "-"}
+                                </p>
+                            </div>
+                            {booking.cancelledAt && (
+                                <div>
+                                    <p className="text-xs text-muted-foreground">
+                                        Waktu Pembatalan
+                                    </p>
+                                    <p className="font-medium">
+                                        {formatDate(booking.cancelledAt)}
+                                    </p>
+                                </div>
+                            )}
+                        </div>
+                        {booking.cancellationReason && (
+                            <div>
+                                <p className="text-xs text-muted-foreground">
+                                    Alasan Pembatalan
+                                </p>
+                                <p className="font-medium">
+                                    {booking.cancellationReason}
+                                </p>
+                            </div>
+                        )}
+                        {booking.refund && (
+                            <div className="rounded-lg border p-3 space-y-1.5 bg-muted/20">
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="font-semibold">
+                                        Refund{" "}
+                                        {formatPrice(booking.refund.amount)}
+                                    </span>
+                                    <StatusBadge
+                                        label={
+                                            REFUND_STATUS_META[
+                                                booking.refund.status
+                                            ]?.label || booking.refund.status
+                                        }
+                                        tone={
+                                            REFUND_STATUS_META[
+                                                booking.refund.status
+                                            ]?.tone || "neutral"
+                                        }
+                                        dot
+                                    />
+                                </div>
+                                {booking.refund.bankName && (
+                                    <p className="text-xs text-muted-foreground">
+                                        Tujuan: {booking.refund.bankName} (
+                                        {booking.refund.accountNumber}) a.n.{" "}
+                                        {booking.refund.accountHolderName}
+                                    </p>
+                                )}
+                                {booking.refund.refundReference && (
+                                    <p className="text-xs text-emerald-600">
+                                        Referensi:{" "}
+                                        {booking.refund.refundReference}
+                                    </p>
+                                )}
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
+            )}
 
             {booking.rescheduleRequests &&
                 booking.rescheduleRequests.length > 0 && (

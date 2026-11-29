@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import { ColumnDef } from "@tanstack/react-table";
-import { CheckCircle2, Copy, Eye, MoreHorizontal } from "lucide-react";
+import {
+    CheckCircle2,
+    Copy,
+    Eye,
+    MoreHorizontal,
+    XCircle,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SortableHeader } from "@/components/shared/DataTable";
 import {
@@ -17,11 +23,17 @@ import {
     Dialog,
     DialogContent,
     DialogDescription,
+    DialogFooter,
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
+import { Label } from "@/components/ui/label";
 import { formatDate, formatPrice, formatTime } from "@/lib/utils";
-import { useCheckInBooking } from "@/hooks/useBookings";
+import {
+    useCheckInBooking,
+    useRenterCancelBooking,
+} from "@/hooks/useBookings";
 import { BookingResponseSchema } from "@/lib/schema/booking.schema";
 import {
     BOOKING_STATUS_META,
@@ -32,7 +44,11 @@ import { toast } from "sonner";
 
 const ActionsCell = ({ booking }: { booking: BookingResponseSchema }) => {
     const [detailOpen, setDetailOpen] = useState(false);
+    const [cancelOpen, setCancelOpen] = useState(false);
+    const [cancelReason, setCancelReason] = useState("");
     const { mutate: checkIn, isPending } = useCheckInBooking();
+    const { mutate: cancelBooking, isPending: isCancelling } =
+        useRenterCancelBooking();
 
     const bookingMeta = BOOKING_STATUS_META[booking.status] ?? {
         label: booking.status || "-",
@@ -68,13 +84,25 @@ const ActionsCell = ({ booking }: { booking: BookingResponseSchema }) => {
                         Lihat Detail
                     </DropdownMenuItem>
                     {booking.status === "CONFIRMED" && !booking.checkedInAt && (
-                        <DropdownMenuItem
-                            disabled={isPending}
-                            onClick={() => checkIn(booking.id)}
-                        >
-                            <CheckCircle2 className="mr-2 h-4 w-4" />
-                            Konfirmasi Hadir (Check-In)
-                        </DropdownMenuItem>
+                        <>
+                            <DropdownMenuItem
+                                disabled={isPending}
+                                onClick={() => checkIn(booking.id)}
+                            >
+                                <CheckCircle2 className="mr-2 h-4 w-4" />
+                                Konfirmasi Hadir (Check-In)
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                                onClick={() => {
+                                    setCancelReason("");
+                                    setCancelOpen(true);
+                                }}
+                                className="text-destructive focus:text-destructive"
+                            >
+                                <XCircle className="mr-2 h-4 w-4" />
+                                Batalkan Pemesanan
+                            </DropdownMenuItem>
+                        </>
                     )}
                     <DropdownMenuSeparator />
                     <DropdownMenuItem onClick={handleCopyId}>
@@ -176,6 +204,76 @@ const ActionsCell = ({ booking }: { booking: BookingResponseSchema }) => {
                             </div>
                         </div>
                     </div>
+                </DialogContent>
+            </Dialog>
+
+            <Dialog
+                open={cancelOpen}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setCancelOpen(false);
+                        setCancelReason("");
+                    }
+                }}
+            >
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Batalkan Pemesanan Pelanggan?</DialogTitle>
+                        <DialogDescription>
+                            Pembatalan oleh Mitra akan memberikan{" "}
+                            <strong>pengembalian dana penuh (100%)</strong>{" "}
+                            kepada pelanggan{" "}
+                            <strong>{booking.user?.fullName}</strong> dan
+                            mengirim notifikasi email otomatis.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-2">
+                        <Label>Alasan Pembatalan *</Label>
+                        <Textarea
+                            value={cancelReason}
+                            onChange={(e) => setCancelReason(e.target.value)}
+                            placeholder="Contoh: Hujan deras disertai petir, lapangan outdoor tidak aman digunakan."
+                            rows={3}
+                            maxLength={500}
+                        />
+                        <p className="text-[11px] text-muted-foreground">
+                            Minimal 5 karakter. Alasan akan ditampilkan kepada
+                            pelanggan dan Admin.
+                        </p>
+                    </div>
+                    <DialogFooter>
+                        <Button
+                            variant="outline"
+                            onClick={() => setCancelOpen(false)}
+                            disabled={isCancelling}
+                        >
+                            Tutup
+                        </Button>
+                        <Button
+                            variant="destructive"
+                            disabled={
+                                cancelReason.trim().length < 5 || isCancelling
+                            }
+                            onClick={() =>
+                                cancelBooking(
+                                    {
+                                        bookingId: booking.id,
+                                        reason: cancelReason.trim(),
+                                    },
+                                    {
+                                        onSuccess: () => {
+                                            setCancelOpen(false);
+                                            setCancelReason("");
+                                        },
+                                    }
+                                )
+                            }
+                        >
+                            {isCancelling
+                                ? "Membatalkan..."
+                                : "Ya, Batalkan & Refund 100%"}
+                        </Button>
+                    </DialogFooter>
                 </DialogContent>
             </Dialog>
         </>

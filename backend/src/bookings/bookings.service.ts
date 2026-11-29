@@ -1,8 +1,12 @@
 import prisma from "../db";
 import {
     BookingQuerySchema,
+    CancelBooking,
     CreateBooking,
+    ProcessRefund,
+    RefundQuerySchema,
     RescheduleBooking,
+    SubmitRefundAccount,
 } from "../schemas/bookings.schema";
 import { Prisma, User } from "@prisma/client";
 import { config } from "../config/env";
@@ -21,7 +25,12 @@ import {
     MIN_RESCHEDULE_LEAD_HOURS,
     validateBookingSlot,
 } from "../utils/bookingSchedule";
-import { sendRescheduleRequestEmail } from "../lib/mailer";
+import {
+    sendBookingCancelledByRenterEmail,
+    sendBookingCancelledByUserEmail,
+    sendRefundProcessedEmail,
+    sendRescheduleRequestEmail,
+} from "../lib/mailer";
 import { logger } from "../utils/logger";
 
 export class BookingsService {
@@ -146,6 +155,7 @@ export class BookingsService {
                 },
                 review: true,
                 payment: true,
+                refund: true,
                 rescheduleRequests: {
                     orderBy: { createdAt: "desc" },
                 },
@@ -202,6 +212,7 @@ export class BookingsService {
                 },
                 review: true,
                 payment: true,
+                refund: true,
                 rescheduleRequests: {
                     orderBy: { createdAt: "desc" },
                 },
@@ -479,24 +490,49 @@ export class BookingsService {
         return this.updateStatus(bookingId, "CONFIRMED", "PAID");
     }
 
-    public async cancelBooking(bookingId: string, user?: User) {
+    public async cancelBooking(
+        bookingId: string,
+        user?: User,
+        payload?: CancelBooking
+    ) {
         const booking = await prisma.booking.findUnique({
             where: { id: bookingId },
             include: {
                 field: {
-                    include: { venue: true },
+                    include: {
+                        venue: {
+                            include: {
+                                renter: {
+                                    select: {
+                                        id: true,
+                                        fullName: true,
+                                        email: true,
+                                    },
+                                },
+                            },
+                        },
+                    },
                 },
+                user: {
+                    select: {
+                        id: true,
+                        fullName: true,
+                        email: true,
+                    },
+                },
+                payment: true,
+                refund: true,
             },
         });
 
         if (!booking) {
-            throw new NotFoundError("Booking not found");
+            throw new NotFoundError("Pemesanan tidak ditemukan.");
         }
 
         if (user) {
             if (user.role === "USER" && booking.userId !== user.id) {
                 throw new ForbiddenError(
-                    "You do not have permission to cancel this booking."
+                    "Anda tidak memiliki izin untuk membatalkan pemesanan ini."
                 );
             }
             if (
@@ -504,12 +540,463 @@ export class BookingsService {
                 booking.field.venue.renterId !== user.id
             ) {
                 throw new ForbiddenError(
-                    "You do not have permission to cancel this booking."
+                    "Anda tidak memiliki izin untuk membatalkan pemesanan ini."
                 );
             }
         }
 
-        return this.updateStatus(bookingId, "CANCELLED", "FAILED");
+        if (booking.status === "CANCELLED") {
+            throw new ValidationError("Pemesanan ini sudah dibatalkan.");
+        }
+
+        if (booking.status === "COMPLETED" || booking.status === "NO_SHOW") {
+            throw new ValidationError(
+                `Pemesanan berstatus ${booking.status} dan tidak dapat dibatalkan.`
+            );
+        }
+
+        if (booking.checkedInAt) {
+            throw new ValidationError(
+                "Tiket yang sudah check-in tidak dapat dibatalkan."
+            );
+        }
+
+        const now = new Date();
+
+        // Case 1: Booking PENDING (unpaid)
+        if (booking.status === "PENDING") {
+            if (booking.payment?.status === "PENDING") {
+                try {
+                    const statusResp = await this.snap.transaction.status(
+                        bookingId
+                    );
+                    const txStatus = statusResp?.transaction_status;
+                    const fraudStatus = statusResp?.fraud_status;
+                    if (
+                        txStatus === "settlement" ||
+                        (txStatus === "capture" && fraudStatus === "accept")
+                    ) {
+                        await this.updateStatus(bookingId, "CONFIRMED", "PAID");
+                        throw new ConflictError(
+                            "Pembayaran baru saja terkonfirmasi. Muat ulang halaman apabila Anda ingin mengajukan pembatalan dengan refund."
+                        );
+                    }
+                } catch (err) {
+                    if (err instanceof ConflictError) throw err;
+                    // Ignore if transaction hasn't been created on Midtrans yet
+                }
+
+                try {
+                    await this.snap.transaction.cancel(bookingId);
+                } catch {
+                    // Ignore if transaction doesn't exist on Midtrans yet
+                }
+            }
+
+            return prisma.$transaction(async (tx) => {
+                const updated = await tx.booking.update({
+                    where: { id: bookingId },
+                    data: {
+                        status: "CANCELLED",
+                        cancelledAt: now,
+                        cancelledById: user?.id || null,
+                        cancelledByRole: user?.role || null,
+                        cancellationReason: payload?.reason?.trim() || null,
+                    },
+                    include: {
+                        payment: true,
+                        refund: true,
+                    },
+                });
+                await tx.payment.updateMany({
+                    where: { bookingId, status: "PENDING" },
+                    data: { status: "EXPIRED" },
+                });
+                return updated;
+            });
+        }
+
+        // Case 2: Booking CONFIRMED & PAID
+        if (
+            booking.status !== "CONFIRMED" ||
+            booking.payment?.status !== "PAID"
+        ) {
+            throw new ValidationError(
+                "Status pemesanan tidak valid untuk dibatalkan."
+            );
+        }
+
+        const startMinute =
+            booking.endMinute > 0
+                ? booking.startMinute
+                : getMinutesFromTimeDate(booking.startTime, false);
+        const endMinute =
+            booking.endMinute > 0
+                ? booking.endMinute
+                : getMinutesFromTimeDate(booking.endTime, true, startMinute);
+
+        const startDateTime = combineBookingDateAndTime(
+            booking.bookingDate,
+            booking.startTime,
+            startMinute
+        );
+        const endDateTime = combineBookingDateAndTime(
+            booking.bookingDate,
+            booking.endTime,
+            endMinute
+        );
+
+        const trimmedReason = payload?.reason?.trim() || null;
+
+        if (user?.role === "USER") {
+            const minLeadMs = MIN_RESCHEDULE_LEAD_HOURS * 60 * 60 * 1000;
+            if (startDateTime.getTime() - now.getTime() < minLeadMs) {
+                throw new ValidationError(
+                    `Pembatalan pemesanan yang sudah lunas hanya dapat dilakukan paling lambat ${MIN_RESCHEDULE_LEAD_HOURS} jam sebelum jadwal bermain.`
+                );
+            }
+
+            if (
+                !payload?.bankName?.trim() ||
+                !payload?.accountNumber?.trim() ||
+                !payload?.accountHolderName?.trim()
+            ) {
+                throw new ValidationError(
+                    "Nama bank/e-wallet, nomor rekening, dan nama pemilik rekening wajib diisi untuk proses refund."
+                );
+            }
+        } else if (user?.role === "RENTER") {
+            if (now >= endDateTime) {
+                throw new ValidationError(
+                    "Sesi bermain sudah berakhir dan tidak dapat dibatalkan."
+                );
+            }
+            if (!trimmedReason || trimmedReason.length < 5) {
+                throw new ValidationError(
+                    "Alasan pembatalan wajib diisi minimal 5 karakter."
+                );
+            }
+        }
+
+        const cancelledBooking = await prisma.$transaction(async (tx) => {
+            const updated = await tx.booking.update({
+                where: { id: bookingId },
+                data: {
+                    status: "CANCELLED",
+                    cancelledAt: now,
+                    cancelledById: user?.id || null,
+                    cancelledByRole: user?.role || null,
+                    cancellationReason: trimmedReason,
+                },
+            });
+
+            await tx.rescheduleRequest.updateMany({
+                where: { bookingId, status: "PENDING" },
+                data: { status: "CANCELLED" },
+            });
+
+            if (!booking.refund) {
+                await tx.bookingRefund.create({
+                    data: {
+                        bookingId,
+                        amount: booking.totalPrice,
+                        status: "PENDING",
+                        bankName: payload?.bankName?.trim() || null,
+                        accountNumber: payload?.accountNumber?.trim() || null,
+                        accountHolderName:
+                            payload?.accountHolderName?.trim() || null,
+                    },
+                });
+            }
+
+            return tx.booking.findUnique({
+                where: { id: bookingId },
+                include: {
+                    payment: true,
+                    refund: true,
+                    rescheduleRequests: { orderBy: { createdAt: "desc" } },
+                },
+            });
+        });
+
+        const dateStr = booking.bookingDate.toISOString().split("T")[0];
+        const timeStr = `${formatPrismaTimeHM(booking.startTime, startMinute)} - ${formatPrismaTimeHM(booking.endTime, endMinute)}`;
+
+        if (user?.role === "USER" && booking.field.venue.renter?.email) {
+            try {
+                await sendBookingCancelledByUserEmail({
+                    to: booking.field.venue.renter.email,
+                    recipientName: booking.field.venue.renter.fullName,
+                    venueName: booking.field.venue.name,
+                    fieldName: booking.field.name,
+                    bookingId: booking.id,
+                    bookingDate: dateStr,
+                    bookingTime: timeStr,
+                    reason: trimmedReason,
+                    actorName: booking.user.fullName,
+                });
+            } catch (err) {
+                logger.warn(
+                    `[Cancel] Failed to send cancel email to renter: ${err}`
+                );
+            }
+        } else if (user?.role === "RENTER" && booking.user?.email) {
+            try {
+                await sendBookingCancelledByRenterEmail({
+                    to: booking.user.email,
+                    recipientName: booking.user.fullName,
+                    venueName: booking.field.venue.name,
+                    fieldName: booking.field.name,
+                    bookingId: booking.id,
+                    bookingDate: dateStr,
+                    bookingTime: timeStr,
+                    reason: trimmedReason,
+                    amount: booking.totalPrice,
+                });
+            } catch (err) {
+                logger.warn(
+                    `[Cancel] Failed to send cancel email to user: ${err}`
+                );
+            }
+        }
+
+        return cancelledBooking;
+    }
+
+    public async submitRefundAccount(
+        bookingId: string,
+        data: SubmitRefundAccount,
+        user: User
+    ) {
+        const booking = await prisma.booking.findUnique({
+            where: { id: bookingId },
+            include: { refund: true },
+        });
+
+        if (!booking) {
+            throw new NotFoundError("Pemesanan tidak ditemukan.");
+        }
+
+        if (booking.userId !== user.id) {
+            throw new ForbiddenError(
+                "Anda tidak memiliki akses ke pemesanan ini."
+            );
+        }
+
+        if (booking.status !== "CANCELLED" || !booking.refund) {
+            throw new ValidationError(
+                "Pemesanan ini tidak memiliki pengajuan refund aktif."
+            );
+        }
+
+        if (booking.refund.status !== "PENDING") {
+            throw new ValidationError(
+                "Refund sudah selesai diproses dan data rekening tidak dapat diubah."
+            );
+        }
+
+        return prisma.bookingRefund.update({
+            where: { id: booking.refund.id },
+            data: {
+                bankName: data.bankName.trim(),
+                accountNumber: data.accountNumber.trim(),
+                accountHolderName: data.accountHolderName.trim(),
+            },
+        });
+    }
+
+    public async findAllRefunds(query: RefundQuerySchema) {
+        const pageNum = Number(query.page) || 1;
+        const limitNum = Number(query.limit) || 10;
+        const skip = (pageNum - 1) * limitNum;
+        const search = query.search?.trim();
+
+        const whereCondition: Prisma.BookingRefundWhereInput = {
+            ...(query.status?.length ? { status: { in: query.status } } : {}),
+            ...(search
+                ? {
+                      OR: [
+                          {
+                              bookingId: {
+                                  contains: search,
+                                  mode: "insensitive",
+                              },
+                          },
+                          {
+                              accountNumber: {
+                                  contains: search,
+                                  mode: "insensitive",
+                              },
+                          },
+                          {
+                              accountHolderName: {
+                                  contains: search,
+                                  mode: "insensitive",
+                              },
+                          },
+                          {
+                              booking: {
+                                  user: {
+                                      fullName: {
+                                          contains: search,
+                                          mode: "insensitive",
+                                      },
+                                  },
+                              },
+                          },
+                          {
+                              booking: {
+                                  user: {
+                                      email: {
+                                          contains: search,
+                                          mode: "insensitive",
+                                      },
+                                  },
+                              },
+                          },
+                      ],
+                  }
+                : {}),
+        };
+
+        const [refunds, total] = await prisma.$transaction([
+            prisma.bookingRefund.findMany({
+                where: whereCondition,
+                skip,
+                take: limitNum,
+                orderBy: [{ status: "asc" }, { createdAt: "desc" }],
+                include: {
+                    processedBy: {
+                        select: { id: true, fullName: true },
+                    },
+                    booking: {
+                        select: {
+                            id: true,
+                            bookingDate: true,
+                            startTime: true,
+                            endTime: true,
+                            startMinute: true,
+                            endMinute: true,
+                            totalPrice: true,
+                            cancelledAt: true,
+                            cancelledByRole: true,
+                            cancellationReason: true,
+                            user: {
+                                select: {
+                                    id: true,
+                                    fullName: true,
+                                    email: true,
+                                    phoneNumber: true,
+                                },
+                            },
+                            field: {
+                                select: {
+                                    id: true,
+                                    name: true,
+                                    venue: {
+                                        select: {
+                                            id: true,
+                                            name: true,
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            }),
+            prisma.bookingRefund.count({ where: whereCondition }),
+        ]);
+
+        return {
+            data: refunds,
+            meta: {
+                total,
+                page: pageNum,
+                limit: limitNum,
+                totalPages: Math.ceil(total / limitNum),
+            },
+        };
+    }
+
+    public async processRefund(
+        refundId: string,
+        data: ProcessRefund,
+        adminUser: User
+    ) {
+        const refund = await prisma.bookingRefund.findUnique({
+            where: { id: refundId },
+            include: {
+                booking: {
+                    include: {
+                        user: {
+                            select: {
+                                id: true,
+                                fullName: true,
+                                email: true,
+                            },
+                        },
+                        field: {
+                            include: {
+                                venue: true,
+                            },
+                        },
+                    },
+                },
+            },
+        });
+
+        if (!refund) {
+            throw new NotFoundError("Data refund tidak ditemukan.");
+        }
+
+        if (refund.status !== "PENDING") {
+            throw new ValidationError("Refund ini sudah diproses sebelumnya.");
+        }
+
+        if (
+            !refund.bankName ||
+            !refund.accountNumber ||
+            !refund.accountHolderName
+        ) {
+            throw new ValidationError(
+                "Pelanggan belum melengkapi data rekening / e-wallet tujuan refund."
+            );
+        }
+
+        const updated = await prisma.bookingRefund.update({
+            where: { id: refundId },
+            data: {
+                status: "PROCESSED",
+                refundReference: data.refundReference.trim(),
+                adminNote: data.adminNote?.trim() || null,
+                processedById: adminUser.id,
+                processedAt: new Date(),
+            },
+        });
+
+        if (refund.booking.user?.email) {
+            try {
+                await sendRefundProcessedEmail({
+                    to: refund.booking.user.email,
+                    recipientName: refund.booking.user.fullName,
+                    venueName: refund.booking.field.venue.name,
+                    fieldName: refund.booking.field.name,
+                    bookingId: refund.booking.id,
+                    amount: refund.amount,
+                    bankName: refund.bankName,
+                    accountNumber: refund.accountNumber,
+                    refundReference: updated.refundReference || "",
+                    adminNote: updated.adminNote,
+                });
+            } catch (err) {
+                logger.warn(
+                    `[Refund] Failed to send processed email to user: ${err}`
+                );
+            }
+        }
+
+        return updated;
     }
 
     public async requestReschedule(

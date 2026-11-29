@@ -158,11 +158,15 @@ export class DashboardService {
             }),
             prisma.booking.aggregate({
                 _sum: { totalPrice: true },
-                where: { payment: { status: "PAID" } },
+                where: {
+                    status: { not: "CANCELLED" },
+                    payment: { status: "PAID" },
+                },
             }),
             prisma.booking.aggregate({
                 _sum: { totalPrice: true },
                 where: {
+                    status: { not: "CANCELLED" },
                     payment: { status: "PAID" },
                     bookingDate: { gte: startOfThisMonth },
                 },
@@ -170,6 +174,7 @@ export class DashboardService {
             prisma.booking.aggregate({
                 _sum: { totalPrice: true },
                 where: {
+                    status: { not: "CANCELLED" },
                     payment: { status: "PAID" },
                     bookingDate: { gte: startOfLastMonth, lte: endOfLastMonth },
                 },
@@ -355,6 +360,7 @@ export class DashboardService {
                 _sum: { totalPrice: true },
                 where: {
                     field: { venue: { renterId } },
+                    status: { not: "CANCELLED" },
                     payment: { status: "PAID" },
                 },
             }),
@@ -362,6 +368,7 @@ export class DashboardService {
                 _sum: { totalPrice: true },
                 where: {
                     field: { venue: { renterId } },
+                    status: { not: "CANCELLED" },
                     payment: { status: "PAID" },
                     bookingDate: { gte: startOfThisMonth },
                 },
@@ -370,6 +377,7 @@ export class DashboardService {
                 _sum: { totalPrice: true },
                 where: {
                     field: { venue: { renterId } },
+                    status: { not: "CANCELLED" },
                     payment: { status: "PAID" },
                     bookingDate: { gte: startOfLastMonth, lte: endOfLastMonth },
                 },
@@ -412,7 +420,10 @@ export class DashboardService {
                     pricePerHour: true,
                     venue: { select: { id: true, name: true } },
                     bookings: {
-                        where: { payment: { status: "PAID" } },
+                        where: {
+                            status: { not: "CANCELLED" },
+                            payment: { status: "PAID" },
+                        },
                         select: { totalPrice: true },
                     },
                     reviews: {
@@ -517,6 +528,7 @@ export class DashboardService {
         }
 
         const where: Record<string, unknown> = {
+            status: { not: "CANCELLED" },
             payment: { status: "PAID" },
             bookingDate: { gte: startDate },
         };
@@ -550,6 +562,7 @@ export class DashboardService {
         const startDate = new Date(Date.UTC(year, month - 11, 1, 0, 0, 0, 0));
 
         const where: Record<string, unknown> = {
+            status: { not: "CANCELLED" },
             payment: { status: "PAID" },
             bookingDate: { gte: startDate },
         };

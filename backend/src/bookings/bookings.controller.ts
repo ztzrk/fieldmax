@@ -2,8 +2,12 @@ import { NextFunction, Request, Response } from "express";
 import { BookingsService } from "./bookings.service";
 import {
     BookingQuerySchema,
+    CancelBooking,
     CreateBooking,
+    ProcessRefund,
+    RefundQuerySchema,
     RescheduleBooking,
+    SubmitRefundAccount,
 } from "../schemas/bookings.schema";
 import { asyncHandler } from "../utils/asyncHandler";
 import { sendSuccess } from "../utils/response";
@@ -40,8 +44,55 @@ export class BookingsController {
 
     public cancelBooking = asyncHandler(async (req: Request, res: Response) => {
         const { bookingId } = req.params;
-        const data = await this.service.cancelBooking(bookingId, req.user!);
-        sendSuccess(res, data, "Booking canceled.");
+        const body: CancelBooking = req.body || {};
+        const data = await this.service.cancelBooking(
+            bookingId,
+            req.user!,
+            body
+        );
+        sendSuccess(res, data, "Pemesanan berhasil dibatalkan.");
+    });
+
+    public submitRefundAccount = asyncHandler(
+        async (req: Request, res: Response) => {
+            const { bookingId } = req.params;
+            const body: SubmitRefundAccount = req.body;
+            const data = await this.service.submitRefundAccount(
+                bookingId,
+                body,
+                req.user!
+            );
+            sendSuccess(
+                res,
+                data,
+                "Data rekening tujuan refund berhasil disimpan."
+            );
+        }
+    );
+
+    public findAllRefunds = asyncHandler(
+        async (req: Request, res: Response) => {
+            const query = req.query as unknown as RefundQuerySchema;
+            const result = await this.service.findAllRefunds(query);
+            sendSuccess(
+                res,
+                result.data,
+                "Refund requests retrieved",
+                200,
+                result.meta
+            );
+        }
+    );
+
+    public processRefund = asyncHandler(async (req: Request, res: Response) => {
+        const { refundId } = req.params;
+        const body: ProcessRefund = req.body;
+        const data = await this.service.processRefund(
+            refundId,
+            body,
+            req.user!
+        );
+        sendSuccess(res, data, "Refund berhasil ditandai selesai.");
     });
 
     public requestReschedule = asyncHandler(

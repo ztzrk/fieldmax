@@ -3,15 +3,17 @@
 import { Suspense } from "react";
 import { columns } from "./components/columns";
 import { BookingResponseSchema } from "@/lib/schema/booking.schema";
-import { useGetBookings } from "@/hooks/useBookings";
+import { useAdminRefunds, useGetBookings } from "@/hooks/useBookings";
 import { useTableQueryState } from "@/hooks/useTableQueryState";
 import { FullScreenLoader } from "@/components/FullScreenLoader";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, Banknote, ListOrdered } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AdminPageWrapper } from "@/components/shared/pages/AdminPageWrapper";
 import { Card, CardContent } from "@/components/ui/card";
 import { DataTable } from "@/components/shared/DataTable";
 import { DataTableFacetedFilter } from "@/components/shared/DataTableFacetedFilter";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AdminRefundsPanel } from "./components/AdminRefundsPanel";
 import {
     BOOKING_COLUMN_LABELS,
     BOOKING_STATUS_OPTIONS,
@@ -53,6 +55,12 @@ function AdminBookingsContent() {
         filters.paymentStatus
     );
 
+    const { data: pendingRefundsData } = useAdminRefunds({
+        page: 1,
+        limit: 1,
+        status: "PENDING",
+    });
+
     if (isLoading && !bookingsData) {
         return <FullScreenLoader />;
     }
@@ -71,6 +79,7 @@ function AdminBookingsContent() {
 
     const bookings = (bookingsData?.data || []) as BookingResponseSchema[];
     const pageCount = bookingsData?.meta?.totalPages ?? 0;
+    const pendingRefundCount = pendingRefundsData?.meta?.total ?? 0;
 
     const chips = buildChips({
         status: { label: "Status", options: BOOKING_STATUS_OPTIONS },
@@ -83,49 +92,77 @@ function AdminBookingsContent() {
     return (
         <AdminPageWrapper
             title="Pemesanan"
-            subtitle="Kelola seluruh reservasi venue"
+            subtitle="Kelola seluruh reservasi venue dan pengembalian dana"
         >
-            <Card className="rounded-xl border-border/50 shadow-sm">
-                <CardContent className="p-6">
-                    <DataTable
-                        columns={columns}
-                        data={bookings}
-                        pageCount={pageCount}
-                        pagination={pagination}
-                        onPaginationChange={setPagination}
-                        onSearch={setSearchInput}
-                        searchValue={searchInput}
-                        searchPlaceholder="Cari ID, pelanggan, atau lapangan..."
-                        sorting={sorting}
-                        onSortingChange={setSorting}
-                        isFetching={isFetching && !isLoading}
-                        hasActiveFilters={hasActiveFilters}
-                        activeFilterChips={chips}
-                        onResetFilters={resetAll}
-                        columnLabels={BOOKING_COLUMN_LABELS}
-                        filters={
-                            <>
-                                <DataTableFacetedFilter
-                                    title="Status"
-                                    options={BOOKING_STATUS_OPTIONS}
-                                    values={filters.status}
-                                    onChange={(vals) =>
-                                        setFilter("status", vals)
-                                    }
-                                />
-                                <DataTableFacetedFilter
-                                    title="Pembayaran"
-                                    options={PAYMENT_STATUS_OPTIONS}
-                                    values={filters.paymentStatus}
-                                    onChange={(vals) =>
-                                        setFilter("paymentStatus", vals)
-                                    }
-                                />
-                            </>
-                        }
-                    />
-                </CardContent>
-            </Card>
+            <Tabs defaultValue="bookings" className="space-y-4">
+                <TabsList className="rounded-xl">
+                    <TabsTrigger value="bookings" className="gap-2 rounded-lg">
+                        <ListOrdered className="h-4 w-4" />
+                        Daftar Pemesanan
+                    </TabsTrigger>
+                    <TabsTrigger value="refunds" className="gap-2 rounded-lg">
+                        <Banknote className="h-4 w-4" />
+                        Pengembalian Dana (Refund)
+                        {pendingRefundCount > 0 && (
+                            <span className="ml-1 inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-bold text-white">
+                                {pendingRefundCount}
+                            </span>
+                        )}
+                    </TabsTrigger>
+                </TabsList>
+
+                <TabsContent value="bookings">
+                    <Card className="rounded-xl border-border/50 shadow-sm">
+                        <CardContent className="p-6">
+                            <DataTable
+                                columns={columns}
+                                data={bookings}
+                                pageCount={pageCount}
+                                pagination={pagination}
+                                onPaginationChange={setPagination}
+                                onSearch={setSearchInput}
+                                searchValue={searchInput}
+                                searchPlaceholder="Cari ID, pelanggan, atau lapangan..."
+                                sorting={sorting}
+                                onSortingChange={setSorting}
+                                isFetching={isFetching && !isLoading}
+                                hasActiveFilters={hasActiveFilters}
+                                activeFilterChips={chips}
+                                onResetFilters={resetAll}
+                                columnLabels={BOOKING_COLUMN_LABELS}
+                                filters={
+                                    <>
+                                        <DataTableFacetedFilter
+                                            title="Status"
+                                            options={BOOKING_STATUS_OPTIONS}
+                                            values={filters.status}
+                                            onChange={(vals) =>
+                                                setFilter("status", vals)
+                                            }
+                                        />
+                                        <DataTableFacetedFilter
+                                            title="Pembayaran"
+                                            options={PAYMENT_STATUS_OPTIONS}
+                                            values={filters.paymentStatus}
+                                            onChange={(vals) =>
+                                                setFilter("paymentStatus", vals)
+                                            }
+                                        />
+                                    </>
+                                }
+                            />
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+
+                <TabsContent value="refunds">
+                    <Card className="rounded-xl border-border/50 shadow-sm">
+                        <CardContent className="p-6">
+                            <AdminRefundsPanel />
+                        </CardContent>
+                    </Card>
+                </TabsContent>
+            </Tabs>
         </AdminPageWrapper>
     );
 }

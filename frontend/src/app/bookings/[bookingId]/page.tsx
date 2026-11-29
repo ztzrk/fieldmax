@@ -11,18 +11,26 @@ import {
     CardFooter,
 } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { useGetBookingById, useCancelRescheduleRequest } from "@/hooks/useBookings";
+import {
+    useCancelBooking,
+    useCancelRescheduleRequest,
+    useGetBookingById,
+    useSubmitRefundAccount,
+} from "@/hooks/useBookings";
 import { formatDate, formatPrice, formatTime, cn } from "@/lib/utils";
-import BookingService from "@/services/booking.service";
 import { StarRating } from "@/components/reviews/StarRating";
 import { RescheduleModal } from "@/components/bookings/RescheduleModal";
 import {
+    REFUND_STATUS_META,
     RESCHEDULE_STATUS_META,
     StatusBadge,
 } from "@/components/shared/StatusBadge";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import {
     AlertCircle,
+    Banknote,
     Calendar,
     CalendarClock,
     Clock,
@@ -37,12 +45,14 @@ import {
     QrCode,
     CheckCircle2,
     HelpCircle,
+    XCircle,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import {
     Dialog,
     DialogContent,
     DialogDescription,
+    DialogFooter,
     DialogHeader,
     DialogTitle,
     DialogTrigger,
@@ -90,9 +100,15 @@ export default function BookingDetailPage({
     const snapToken = booking?.payment?.snapToken || booking?.snapToken || null;
     const [isPaymentLoading, setIsPaymentLoading] = useState(false);
     const [rescheduleModalOpen, setRescheduleModalOpen] = useState(false);
+    const [paidCancelOpen, setPaidCancelOpen] = useState(false);
+    const [cancelReason, setCancelReason] = useState("");
+    const [bankName, setBankName] = useState("");
+    const [accountNumber, setAccountNumber] = useState("");
+    const [accountHolderName, setAccountHolderName] = useState("");
     const [nowMs, setNowMs] = useState<number>(() => Date.now());
-    const queryClient = useQueryClient();
     const cancelRescheduleMutation = useCancelRescheduleRequest(bookingId);
+    const cancelMutation = useCancelBooking(bookingId);
+    const submitRefundAccountMutation = useSubmitRefundAccount(bookingId);
 
     useEffect(() => {
         const timer = setInterval(() => {
@@ -115,15 +131,48 @@ export default function BookingDetailPage({
         }
     }, []);
 
-    const cancelMutation = useMutation({
-        mutationFn: async () => {
-            return BookingService.cancel(bookingId);
-        },
-        onSuccess: () => {
-            toast.success("Pemesanan berhasil dibatalkan.");
-            queryClient.invalidateQueries({ queryKey: ["booking", bookingId] });
-        },
-    });
+    const handlePaidCancelSubmit = () => {
+        if (
+            !bankName.trim() ||
+            !accountNumber.trim() ||
+            !accountHolderName.trim()
+        ) {
+            return;
+        }
+        cancelMutation.mutate(
+            {
+                reason: cancelReason.trim() || undefined,
+                bankName: bankName.trim(),
+                accountNumber: accountNumber.trim(),
+                accountHolderName: accountHolderName.trim(),
+            },
+            {
+                onSuccess: () => {
+                    setPaidCancelOpen(false);
+                    setCancelReason("");
+                    setBankName("");
+                    setAccountNumber("");
+                    setAccountHolderName("");
+                },
+            }
+        );
+    };
+
+    const handleRefundAccountSubmit = (e: React.FormEvent) => {
+        e.preventDefault();
+        if (
+            !bankName.trim() ||
+            !accountNumber.trim() ||
+            !accountHolderName.trim()
+        ) {
+            return;
+        }
+        submitRefundAccountMutation.mutate({
+            bankName: bankName.trim(),
+            accountNumber: accountNumber.trim(),
+            accountHolderName: accountHolderName.trim(),
+        });
+    };
 
     const handleCheckPaymentStatus = async () => {
         setIsRefreshing(true);
@@ -380,7 +429,9 @@ export default function BookingDetailPage({
                                                     </AlertDialogCancel>
                                                     <AlertDialogAction
                                                         onClick={() =>
-                                                            cancelMutation.mutate()
+                                                            cancelMutation.mutate(
+                                                                undefined
+                                                            )
                                                         }
                                                         className="bg-destructive hover:bg-destructive/90"
                                                     >
@@ -441,8 +492,251 @@ export default function BookingDetailPage({
                                         Ubah Jadwal
                                     </Button>
                                 )}
+
+                                {isConfirmedPaidNotCheckedIn &&
+                                    hoursUntilStart >= 24 && (
+                                        <Button
+                                            variant="outline"
+                                            onClick={() =>
+                                                setPaidCancelOpen(true)
+                                            }
+                                            className="w-full sm:w-auto rounded-xl gap-2 hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:hover:bg-red-950/30"
+                                        >
+                                            <XCircle className="h-4 w-4" />
+                                            Batalkan &amp; Refund
+                                        </Button>
+                                    )}
                             </div>
                         </div>
+
+                        {/* Cancellation & Refund Tracking Card */}
+                        {booking.status === "CANCELLED" && (
+                            <Card className="border-red-200/70 dark:border-red-900/50 shadow-sm rounded-2xl py-0 overflow-hidden">
+                                <CardHeader className="bg-red-500/5 border-b border-border/50 py-4 px-6">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <CardTitle className="text-base font-semibold flex items-center gap-2">
+                                            <Banknote className="h-5 w-5 text-primary" />
+                                            Informasi Pembatalan &amp; Refund
+                                        </CardTitle>
+                                        {booking.refund && (
+                                            <StatusBadge
+                                                label={
+                                                    REFUND_STATUS_META[
+                                                        booking.refund.status
+                                                    ]?.label ||
+                                                    booking.refund.status
+                                                }
+                                                tone={
+                                                    REFUND_STATUS_META[
+                                                        booking.refund.status
+                                                    ]?.tone || "neutral"
+                                                }
+                                                dot
+                                            />
+                                        )}
+                                    </div>
+                                </CardHeader>
+                                <CardContent className="p-6 space-y-4 text-sm">
+                                    <div className="grid sm:grid-cols-2 gap-3">
+                                        <div>
+                                            <p className="text-xs text-muted-foreground">
+                                                Dibatalkan Oleh
+                                            </p>
+                                            <p className="font-semibold">
+                                                {booking.cancelledByRole ===
+                                                "RENTER"
+                                                    ? "Mitra Pengelola Lapangan"
+                                                    : booking.cancelledByRole ===
+                                                        "USER"
+                                                      ? "Anda (Pelanggan)"
+                                                      : "Sistem / Admin"}
+                                            </p>
+                                        </div>
+                                        {booking.cancelledAt && (
+                                            <div>
+                                                <p className="text-xs text-muted-foreground">
+                                                    Waktu Pembatalan
+                                                </p>
+                                                <p className="font-semibold">
+                                                    {formatDate(
+                                                        booking.cancelledAt
+                                                    )}
+                                                </p>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {booking.cancellationReason && (
+                                        <div className="rounded-xl bg-muted/40 border border-border/60 p-3.5 text-xs">
+                                            <strong className="block mb-1 text-foreground">
+                                                Alasan Pembatalan:
+                                            </strong>
+                                            <p className="text-muted-foreground">
+                                                {booking.cancellationReason}
+                                            </p>
+                                        </div>
+                                    )}
+
+                                    {booking.refund && (
+                                        <div className="rounded-xl border border-border/60 p-4 space-y-3 bg-muted/20">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-xs text-muted-foreground">
+                                                    Total Pengembalian Dana
+                                                    (100%)
+                                                </span>
+                                                <span className="text-base font-bold text-primary tabular-nums">
+                                                    {formatPrice(
+                                                        booking.refund.amount
+                                                    )}
+                                                </span>
+                                            </div>
+
+                                            {booking.refund.bankName &&
+                                            booking.refund.accountNumber &&
+                                            booking.refund.accountHolderName ? (
+                                                <div className="text-xs space-y-1 pt-2 border-t border-border/50">
+                                                    <p className="font-semibold text-foreground">
+                                                        Rekening / E-Wallet
+                                                        Tujuan:
+                                                    </p>
+                                                    <p className="text-muted-foreground">
+                                                        {
+                                                            booking.refund
+                                                                .bankName
+                                                        }{" "}
+                                                        &middot;{" "}
+                                                        <span className="font-mono text-foreground">
+                                                            {
+                                                                booking.refund
+                                                                    .accountNumber
+                                                            }
+                                                        </span>{" "}
+                                                        (a.n.{" "}
+                                                        {
+                                                            booking.refund
+                                                                .accountHolderName
+                                                        }
+                                                        )
+                                                    </p>
+                                                    {booking.refund.status ===
+                                                        "PROCESSED" && (
+                                                        <div className="pt-2 text-emerald-600 space-y-0.5">
+                                                            <p>
+                                                                <strong>
+                                                                    Dana sudah
+                                                                    ditransfer
+                                                                </strong>{" "}
+                                                                (Ref:{" "}
+                                                                {
+                                                                    booking
+                                                                        .refund
+                                                                        .refundReference
+                                                                }
+                                                                )
+                                                            </p>
+                                                            {booking.refund
+                                                                .adminNote && (
+                                                                <p className="text-muted-foreground">
+                                                                    Catatan:{" "}
+                                                                    {
+                                                                        booking
+                                                                            .refund
+                                                                            .adminNote
+                                                                    }
+                                                                </p>
+                                                            )}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            ) : (
+                                                <form
+                                                    onSubmit={
+                                                        handleRefundAccountSubmit
+                                                    }
+                                                    className="space-y-3 pt-2 border-t border-border/50"
+                                                >
+                                                    <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                                                        Lengkapi rekening bank
+                                                        atau e-wallet tujuan
+                                                        agar tim Admin kami
+                                                        dapat mentransfer dana
+                                                        refund Anda.
+                                                    </p>
+                                                    <div className="grid sm:grid-cols-3 gap-2.5">
+                                                        <div className="space-y-1">
+                                                            <Label className="text-xs">
+                                                                Bank / E-Wallet
+                                                                *
+                                                            </Label>
+                                                            <Input
+                                                                value={bankName}
+                                                                onChange={(e) =>
+                                                                    setBankName(
+                                                                        e.target
+                                                                            .value
+                                                                    )
+                                                                }
+                                                                placeholder="BCA / GoPay"
+                                                                required
+                                                            />
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <Label className="text-xs">
+                                                                No. Rekening /
+                                                                HP *
+                                                            </Label>
+                                                            <Input
+                                                                value={
+                                                                    accountNumber
+                                                                }
+                                                                onChange={(e) =>
+                                                                    setAccountNumber(
+                                                                        e.target
+                                                                            .value
+                                                                    )
+                                                                }
+                                                                placeholder="1234567890"
+                                                                required
+                                                            />
+                                                        </div>
+                                                        <div className="space-y-1">
+                                                            <Label className="text-xs">
+                                                                Atas Nama *
+                                                            </Label>
+                                                            <Input
+                                                                value={
+                                                                    accountHolderName
+                                                                }
+                                                                onChange={(e) =>
+                                                                    setAccountHolderName(
+                                                                        e.target
+                                                                            .value
+                                                                    )
+                                                                }
+                                                                placeholder="Nama Pemilik"
+                                                                required
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                    <Button
+                                                        type="submit"
+                                                        size="sm"
+                                                        disabled={
+                                                            submitRefundAccountMutation.isPending
+                                                        }
+                                                        className="rounded-xl"
+                                                    >
+                                                        {submitRefundAccountMutation.isPending
+                                                            ? "Menyimpan..."
+                                                            : "Simpan Rekening Tujuan Refund"}
+                                                    </Button>
+                                                </form>
+                                            )}
+                                        </div>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        )}
 
                         {/* Active Pending Reschedule Banner */}
                         {pendingReschedule && (
@@ -1028,6 +1322,90 @@ export default function BookingDetailPage({
                 currentEndTime={booking.endTime}
                 currentTotalPrice={booking.totalPrice}
             />
+
+            {/* Paid Booking Cancellation & Refund Dialog */}
+            <Dialog
+                open={paidCancelOpen}
+                onOpenChange={(open) => !open && setPaidCancelOpen(false)}
+            >
+                <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                        <DialogTitle>Batalkan &amp; Ajukan Refund</DialogTitle>
+                        <DialogDescription>
+                            Anda berhak atas pengembalian dana penuh (100%
+                            sebesar{" "}
+                            <strong>{formatPrice(booking.totalPrice)}</strong>)
+                            karena pembatalan dilakukan minimal 24 jam sebelum
+                            jadwal bermain.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                        <div className="space-y-1.5">
+                            <Label>Bank atau E-Wallet Tujuan Refund *</Label>
+                            <Input
+                                value={bankName}
+                                onChange={(e) => setBankName(e.target.value)}
+                                placeholder="Contoh: BCA, Mandiri, BRI, GoPay, DANA"
+                            />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label>Nomor Rekening / Nomor E-Wallet *</Label>
+                            <Input
+                                value={accountNumber}
+                                onChange={(e) =>
+                                    setAccountNumber(e.target.value)
+                                }
+                                placeholder="Contoh: 1234567890"
+                            />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label>Nama Pemilik Rekening *</Label>
+                            <Input
+                                value={accountHolderName}
+                                onChange={(e) =>
+                                    setAccountHolderName(e.target.value)
+                                }
+                                placeholder="Nama sesuai rekening"
+                            />
+                        </div>
+                        <div className="space-y-1.5">
+                            <Label>Alasan Pembatalan (Opsional)</Label>
+                            <Textarea
+                                value={cancelReason}
+                                onChange={(e) =>
+                                    setCancelReason(e.target.value)
+                                }
+                                placeholder="Contoh: Rencana bermain dibatalkan oleh tim."
+                                rows={2}
+                                maxLength={500}
+                            />
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button
+                            variant="outline"
+                            onClick={() => setPaidCancelOpen(false)}
+                            disabled={cancelMutation.isPending}
+                        >
+                            Tutup
+                        </Button>
+                        <Button
+                            variant="destructive"
+                            onClick={handlePaidCancelSubmit}
+                            disabled={
+                                !bankName.trim() ||
+                                !accountNumber.trim() ||
+                                !accountHolderName.trim() ||
+                                cancelMutation.isPending
+                            }
+                        >
+                            {cancelMutation.isPending
+                                ? "Memproses..."
+                                : "Batalkan & Ajukan Refund"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </div>
     );
 }

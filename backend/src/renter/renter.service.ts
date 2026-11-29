@@ -1,5 +1,6 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, User } from "@prisma/client";
 import prisma from "../db";
+import { BookingsService } from "../bookings/bookings.service";
 import { Pagination } from "../schemas/pagination.schema";
 import { RescheduleQuerySchema } from "../schemas/bookings.schema";
 import {
@@ -21,6 +22,8 @@ import {
 import { logger } from "../utils/logger";
 
 export class RenterService {
+    constructor(private bookingsService?: BookingsService) {}
+
     public async findMyVenues(renterId: string) {
         return prisma.venue.findMany({
             where: { renterId },
@@ -110,28 +113,18 @@ export class RenterService {
         });
     }
 
-    public async cancelBooking(renterId: string, bookingId: string) {
-        const booking = await prisma.booking.findFirst({
-            where: {
-                id: bookingId,
-                field: { venue: { renterId } },
-            },
-        });
-        if (!booking) {
-            throw new NotFoundError("Booking not found or not owned by you.");
+    public async cancelBooking(
+        renterId: string,
+        bookingId: string,
+        reason?: string,
+        user?: User
+    ) {
+        if (!this.bookingsService) {
+            throw new ValidationError("BookingsService is not initialized.");
         }
-
-        return prisma.$transaction(async (tx) => {
-            const updatedBooking = await tx.booking.update({
-                where: { id: bookingId },
-                data: { status: "CANCELLED" },
-            });
-            await tx.payment.updateMany({
-                where: { bookingId },
-                data: { status: "FAILED" },
-            });
-            return updatedBooking;
-        });
+        const actor =
+            user || ({ id: renterId, role: "RENTER" } as unknown as User);
+        return this.bookingsService.cancelBooking(bookingId, actor, { reason });
     }
 
     public async completeBooking(renterId: string, bookingId: string) {
@@ -534,12 +527,14 @@ export class RenterService {
                 _count: { id: true },
                 where: {
                     ...periodBookingWhere,
+                    status: { not: "CANCELLED" },
                     payment: { status: "PAID" },
                 },
             }),
             prisma.booking.aggregate({
                 _sum: { totalPrice: true },
                 where: {
+                    status: { not: "CANCELLED" },
                     payment: { status: "PAID" },
                     bookingDate: { gte: startOfThisMonth },
                     field: { venue: venueWhere },
@@ -548,6 +543,7 @@ export class RenterService {
             prisma.booking.aggregate({
                 _sum: { totalPrice: true },
                 where: {
+                    status: { not: "CANCELLED" },
                     payment: { status: "PAID" },
                     bookingDate: {
                         gte: startOfLastMonth,
@@ -578,6 +574,7 @@ export class RenterService {
                         include: {
                             bookings: {
                                 where: {
+                                    status: { not: "CANCELLED" },
                                     payment: { status: "PAID" },
                                     ...(periodDateFilter
                                         ? { bookingDate: periodDateFilter }
