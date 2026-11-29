@@ -3,190 +3,220 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
-import {
-    Facebook,
-    Twitter,
-    Instagram,
-    Mail,
-    Phone,
-    MapPin,
-} from "lucide-react";
+import { ArrowUpRight, Mail, MapPin } from "lucide-react";
+
+const AUTH_HIDDEN_PREFIXES = [
+    "/login",
+    "/register",
+    "/forgot-password",
+    "/reset-password",
+    "/verify-email",
+];
 
 /**
  * Footer Component
  *
- * Site-wide footer containing brand info, quick links, and contact details.
- * Automatically hidden on admin/renter dashboards and auth pages.
+ * Theme-aware site footer aligned with the 1400px page grid.
+ * Automatically hidden on admin/renter dashboards and authentication flows.
  */
 export function Footer() {
     const pathname = usePathname();
 
-    if (
-        pathname?.startsWith("/admin") ||
-        pathname?.startsWith("/renter") ||
-        pathname?.startsWith("/login") ||
-        pathname?.startsWith("/register")
-    ) {
+    const isDashboardRoute =
+        pathname === "/admin" ||
+        pathname?.startsWith("/admin/") ||
+        pathname === "/renter" ||
+        pathname?.startsWith("/renter/");
+    const isAuthRoute = AUTH_HIDDEN_PREFIXES.some((prefix) =>
+        pathname?.startsWith(prefix)
+    );
+
+    if (isDashboardRoute || isAuthRoute) {
         return null;
     }
 
     return (
-        <footer className="w-full bg-slate-950 text-slate-200 py-12 border-t border-slate-800">
-            <div className="container mx-auto px-4 md:px-6">
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
-                    <div className="space-y-4">
-                        <div className="flex items-center justify-center gap-2 font-bold text-xl text-white">
-                            <div className="relative h-24 w-24">
+        <footer className="w-full border-t border-border bg-card text-card-foreground">
+            <div className="mx-auto w-full max-w-[1400px] px-4 md:px-6 py-10 md:py-12">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10">
+                    {/* Brand Column */}
+                    <div className="lg:col-span-4 space-y-3">
+                        <Link
+                            href="/"
+                            className="inline-flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg"
+                        >
+                            <div className="relative h-10 w-32">
                                 <Image
                                     src="/logo.svg"
                                     alt="FieldMax Logo"
                                     fill
                                     loading="eager"
-                                    className="object-contain"
+                                    className="object-contain object-left"
                                 />
                             </div>
-                        </div>
-                        <p className="text-sm text-slate-400">
-                            Cara termudah mencari dan menyewa lapangan olahraga.
-                            Main lebih sering, tanpa repot.
+                        </Link>
+                        <p className="text-sm text-muted-foreground leading-relaxed max-w-sm">
+                            Platform pemesanan lapangan olahraga dengan informasi
+                            jadwal kosong, tarif per sesi, dan lokasi venue yang
+                            transparan.
                         </p>
                     </div>
 
-                    <div>
-                        <h3 className="font-semibold text-white mb-4">
-                            Tautan Cepat
-                        </h3>
-                        <ul className="space-y-2 text-sm text-slate-400">
-                            <li>
-                                <Link
-                                    href="/about"
-                                    className="hover:text-primary transition-colors"
-                                >
-                                    Tentang Kami
-                                </Link>
-                            </li>
-                            <li>
-                                <Link
-                                    href="/"
-                                    className="hover:text-primary transition-colors"
-                                >
-                                    Beranda
-                                </Link>
-                            </li>
-                            <li>
-                                <Link
-                                    href="/fields"
-                                    className="hover:text-primary transition-colors"
-                                >
-                                    Cari Lapangan
-                                </Link>
-                            </li>
-                            <li>
-                                <Link
-                                    href="/venues"
-                                    className="hover:text-primary transition-colors"
-                                >
-                                    Direktori Tempat
-                                </Link>
-                            </li>
-                            <li>
-                                <Link
-                                    href="/pricing"
-                                    className="hover:text-primary transition-colors"
-                                >
-                                    Biaya & Layanan
-                                </Link>
-                            </li>
-                        </ul>
+                    {/* Links Columns (2-column side-by-side even on mobile) */}
+                    <div className="lg:col-span-5 grid grid-cols-2 gap-8">
+                        <div className="space-y-3">
+                            <h3 className="text-sm font-semibold text-foreground">
+                                Jelajahi
+                            </h3>
+                            <ul className="space-y-2.5 text-sm text-muted-foreground">
+                                <li>
+                                    <Link
+                                        href="/"
+                                        className="hover:text-primary transition-colors"
+                                    >
+                                        Beranda
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link
+                                        href="/fields"
+                                        className="hover:text-primary transition-colors"
+                                    >
+                                        Cari Lapangan
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link
+                                        href="/venues"
+                                        className="hover:text-primary transition-colors"
+                                    >
+                                        Tempat Olahraga
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link
+                                        href="/renters"
+                                        className="hover:text-primary transition-colors"
+                                    >
+                                        Mitra Pengelola
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link
+                                        href="/pricing"
+                                        className="hover:text-primary transition-colors"
+                                    >
+                                        Biaya &amp; Layanan
+                                    </Link>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div className="space-y-3">
+                            <h3 className="text-sm font-semibold text-foreground">
+                                Bantuan &amp; Informasi
+                            </h3>
+                            <ul className="space-y-2.5 text-sm text-muted-foreground">
+                                <li>
+                                    <Link
+                                        href="/about"
+                                        className="hover:text-primary transition-colors"
+                                    >
+                                        Tentang Kami
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link
+                                        href="/faq"
+                                        className="hover:text-primary transition-colors"
+                                    >
+                                        Tanya Jawab (FAQ)
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link
+                                        href="/reports"
+                                        className="hover:text-primary transition-colors"
+                                    >
+                                        Laporkan Kendala
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link
+                                        href="/terms"
+                                        className="hover:text-primary transition-colors"
+                                    >
+                                        Syarat &amp; Ketentuan
+                                    </Link>
+                                </li>
+                                <li>
+                                    <Link
+                                        href="/privacy"
+                                        className="hover:text-primary transition-colors"
+                                    >
+                                        Kebijakan Privasi
+                                    </Link>
+                                </li>
+                            </ul>
+                        </div>
                     </div>
 
-                    <div>
-                        <h3 className="font-semibold text-white mb-4">
-                            Pusat Bantuan
-                        </h3>
-                        <ul className="space-y-2 text-sm text-slate-400">
-                            <li>
-                                <Link
-                                    href="/reports"
-                                    className="hover:text-primary transition-colors"
-                                >
-                                    Laporkan Kendala
-                                </Link>
-                            </li>
-                            <li>
-                                <Link
-                                    href="/faq"
-                                    className="hover:text-primary transition-colors"
-                                >
-                                    Tanya Jawab (FAQ)
-                                </Link>
-                            </li>
-                            <li>
-                                <Link
-                                    href="/terms"
-                                    className="hover:text-primary transition-colors"
-                                >
-                                    Syarat & Ketentuan
-                                </Link>
-                            </li>
-                            <li>
-                                <Link
-                                    href="/privacy"
-                                    className="hover:text-primary transition-colors"
-                                >
-                                    Kebijakan Privasi
-                                </Link>
-                            </li>
-                        </ul>
-                    </div>
-
-                    <div>
-                        <h3 className="font-semibold text-white mb-4">
+                    {/* Contact & Partner Column */}
+                    <div className="lg:col-span-3 space-y-3">
+                        <h3 className="text-sm font-semibold text-foreground">
                             Hubungi Kami
                         </h3>
-                        <ul className="space-y-2 text-sm text-slate-400">
-                            <li className="flex items-center gap-2">
-                                <Mail className="h-4 w-4" />
-                                <span>support@fieldmax.com</span>
+                        <ul className="space-y-2.5 text-sm text-muted-foreground">
+                            <li>
+                                <a
+                                    href="mailto:fieldmax.ofc@gmail.com"
+                                    className="inline-flex items-center gap-2 hover:text-primary transition-colors"
+                                >
+                                    <Mail className="h-4 w-4 text-primary shrink-0" />
+                                    <span>fieldmax.ofc@gmail.com</span>
+                                </a>
                             </li>
-                            <li className="flex items-center gap-2">
-                                <Phone className="h-4 w-4" />
-                                <span>+62 812 3456 7890</span>
-                            </li>
-                            <li className="flex items-center gap-2">
-                                <MapPin className="h-4 w-4" />
+                            <li className="inline-flex items-center gap-2">
+                                <MapPin className="h-4 w-4 text-primary shrink-0" />
                                 <span>Makassar, Indonesia</span>
+                            </li>
+                            <li className="pt-1">
+                                <Link
+                                    href="/register/renter"
+                                    className="inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline underline-offset-4"
+                                >
+                                    Daftarkan Tempat Olahraga
+                                    <ArrowUpRight className="h-3.5 w-3.5" />
+                                </Link>
                             </li>
                         </ul>
                     </div>
                 </div>
 
-                <div className="border-t border-slate-800 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
-                    <p className="text-sm text-slate-400">
-                        © {new Date().getFullYear()} FieldMax. Seluruh hak cipta
-                        dilindungi undang-undang.
+                {/* Bottom Legal Strip (right-padded to clear fixed theme toggle) */}
+                <div className="mt-10 pt-6 border-t border-border/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-muted-foreground pr-14">
+                    <p>
+                        &copy; {new Date().getFullYear()} FieldMax. Seluruh hak
+                        cipta dilindungi.
                     </p>
-                    <div className="flex items-center gap-4">
+                    <div className="flex flex-wrap items-center gap-4">
                         <Link
-                            href="#"
-                            aria-label="Facebook FieldMax"
-                            className="p-2 bg-slate-900 rounded-full hover:bg-slate-800 transition-colors text-slate-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            href="/terms"
+                            className="hover:text-foreground transition-colors"
                         >
-                            <Facebook className="h-4 w-4" />
+                            Ketentuan
                         </Link>
                         <Link
-                            href="#"
-                            aria-label="X (Twitter) FieldMax"
-                            className="p-2 bg-slate-900 rounded-full hover:bg-slate-800 transition-colors text-slate-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            href="/privacy"
+                            className="hover:text-foreground transition-colors"
                         >
-                            <Twitter className="h-4 w-4" />
+                            Privasi
                         </Link>
                         <Link
-                            href="#"
-                            aria-label="Instagram FieldMax"
-                            className="p-2 bg-slate-900 rounded-full hover:bg-slate-800 transition-colors text-slate-300 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                            href="/faq"
+                            className="hover:text-foreground transition-colors"
                         >
-                            <Instagram className="h-4 w-4" />
+                            FAQ
                         </Link>
                     </div>
                 </div>
