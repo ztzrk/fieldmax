@@ -342,6 +342,14 @@ export const fieldDetailResponseSchema = z.object({
     venue: z.object({
         id: z.string(),
         name: z.string(),
+        address: z.string().nullable().optional(),
+        city: z.string().nullable().optional(),
+        district: z.string().nullable().optional(),
+        province: z.string().nullable().optional(),
+        postalCode: z.string().nullable().optional(),
+        description: z.string().nullable().optional(),
+        latitude: z.number().nullable().optional(),
+        longitude: z.number().nullable().optional(),
         schedules: z
             .array(
                 z.object({

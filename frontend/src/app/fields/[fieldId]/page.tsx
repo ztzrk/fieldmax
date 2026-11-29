@@ -1,39 +1,51 @@
 "use client";
 
 import { useState } from "react";
-
+import Link from "next/link";
+import Script from "next/script";
+import { useParams } from "next/navigation";
+import {
+    Building2,
+    ChevronRight,
+    ExternalLink,
+    MapPin,
+    Share2,
+    Star,
+} from "lucide-react";
+import { toast } from "sonner";
 import { useGetFieldById } from "@/hooks/useFields";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MapPin, Trophy, ArrowLeft, CalendarDays, Star, Tag } from "lucide-react";
-import { formatPrice } from "@/lib/utils";
-import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
-import { FieldDetailSkeleton } from "./components/FieldDetailSkeleton";
-import { toast } from "sonner";
-import { MediaCarousel } from "@/components/shared/MediaCarousel";
 import { BookingModal } from "@/components/bookings/BookingModal";
-import Script from "next/script";
-import { ScheduleDisplay } from "@/components/shared/fields/ScheduleDisplay";
-import { Card, CardContent } from "@/components/ui/card";
 import { ReviewList } from "@/components/reviews/ReviewList";
+import { FieldDetailSkeleton } from "./components/FieldDetailSkeleton";
+import { FieldGallery } from "./components/FieldGallery";
+import {
+    FieldSchedulePricing,
+    formatScheduleTime,
+} from "./components/FieldSchedulePricing";
+import { FieldRatingSummary } from "./components/FieldRatingSummary";
 import { FieldBookingSidebar } from "./components/FieldBookingSidebar";
 
 /**
  * FieldDetailPage Component
  *
- * Detailed view of a specific field. Displays photos, description, schedule,
- * and allows authenticated users to book the field.
+ * Detailed view of a specific field featuring above-the-fold identity header,
+ * interactive photo gallery with lightbox, weekly schedule & dynamic pricing tiers,
+ * venue location card, rating distribution, reviews, and live slot booking sidebar.
  */
 export default function FieldDetailPage() {
     const params = useParams();
-    const router = useRouter();
     const { user } = useAuth();
     const fieldId = params.fieldId as string;
-    const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
 
-    // Config for reviews
+    const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
+    const [prefillDate, setPrefillDate] = useState<string | undefined>(
+        undefined
+    );
+    const [prefillTime, setPrefillTime] = useState<string | null>(null);
+
     const [page, setPage] = useState(1);
     const [selectedRatings, setSelectedRatings] = useState<number[]>([]);
 
@@ -44,306 +56,333 @@ export default function FieldDetailPage() {
     } = useGetFieldById(fieldId, page, 10, selectedRatings);
 
     if (isLoading) return <FieldDetailSkeleton />;
-    if (isError || !field)
+    if (isError || !field) {
         return (
-            <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-                <h2 className="text-xl font-semibold">Lapangan tidak ditemukan</h2>
-                <Button variant="outline" asChild>
+            <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 px-4 text-center">
+                <h2 className="text-xl font-semibold">
+                    Lapangan tidak ditemukan
+                </h2>
+                <p className="text-sm text-muted-foreground max-w-md">
+                    Lapangan yang Anda cari mungkin sudah dihapus atau tautan
+                    tidak valid.
+                </p>
+                <Button variant="outline" asChild className="rounded-xl">
                     <Link href="/fields">Jelajahi Lapangan Lainnya</Link>
                 </Button>
             </div>
         );
+    }
 
-    const handleBook = () => {
-        if (!user) {
-            router.push(
-                "/login?callbackUrl=" + encodeURIComponent(`/fields/${fieldId}`)
-            );
-            return;
-        }
+    const effectiveSchedules =
+        field.schedules && field.schedules.length > 0
+            ? field.schedules
+            : field.venue.schedules || [];
+    const hasFieldOverride = Boolean(
+        field.schedules && field.schedules.length > 0
+    );
 
-        if (user.role !== "USER") {
+    const todayDayOfWeek = new Date().getDay();
+    const todaySchedule = effectiveSchedules.find(
+        (s) => s.dayOfWeek === todayDayOfWeek
+    );
+    const todayScheduleText = todaySchedule
+        ? `${formatScheduleTime(
+              todaySchedule.openTime,
+              todaySchedule.openMinute
+          )} – ${formatScheduleTime(
+              todaySchedule.closeTime,
+              todaySchedule.closeMinute,
+              true
+          )}`
+        : null;
+
+    const activePricingRules = (field.pricingRules || []).filter(
+        (r) => r.isActive
+    );
+    const allPrices = [
+        field.pricePerHour,
+        ...activePricingRules.map((r) => r.pricePerHour),
+    ];
+    const minPrice = Math.min(...allPrices);
+    const maxPrice = Math.max(...allPrices);
+
+    const venueLocationParts = [
+        field.venue.address,
+        field.venue.district,
+        field.venue.city,
+        field.venue.province,
+    ].filter(Boolean);
+    const venueFullAddress = venueLocationParts.join(", ");
+
+    const handleBook = (initialDate?: string, initialTime?: string) => {
+        if (user && user.role !== "USER") {
             toast.error("Pemesanan hanya dapat dilakukan oleh pengguna (User).");
             return;
         }
-
+        setPrefillDate(initialDate);
+        setPrefillTime(initialTime ?? null);
         setIsBookingModalOpen(true);
     };
 
+    const handleShare = async () => {
+        try {
+            await navigator.clipboard.writeText(window.location.href);
+            toast.success("Tautan lapangan berhasil disalin!");
+        } catch {
+            toast.error("Gagal menyalin tautan.");
+        }
+    };
+
+    const handleToggleRating = (rating: number) => {
+        setPage(1);
+        setSelectedRatings((prev) =>
+            prev.includes(rating)
+                ? prev.filter((r) => r !== rating)
+                : [...prev, rating]
+        );
+    };
+
     return (
-        <div className="container max-w-[1400px] mx-auto py-8 px-4 md:px-6 min-h-screen bg-background pb-20">
+        <div className="container max-w-[1360px] mx-auto py-6 sm:py-8 px-4 md:px-6 min-h-screen bg-background pb-28 lg:pb-20">
             <Script
                 src="https://app.sandbox.midtrans.com/snap/snap.js"
                 data-client-key={process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY}
             />
 
-            {/* Breadcrumb / Back Navigation */}
-            <div className="mb-6">
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => router.back()}
-                    className="inline-flex items-center gap-2 text-sm font-medium text-muted-foreground hover:text-foreground -ml-2"
+            {/* Breadcrumb & Share Action */}
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                <nav
+                    aria-label="Breadcrumb"
+                    className="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm text-muted-foreground"
                 >
-                    <ArrowLeft className="h-4 w-4" />
-                    Kembali
+                    <Link
+                        href="/"
+                        className="hover:text-foreground transition-colors"
+                    >
+                        Beranda
+                    </Link>
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                    <Link
+                        href="/fields"
+                        className="hover:text-foreground transition-colors"
+                    >
+                        Lapangan
+                    </Link>
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                    <Link
+                        href={`/venues/${field.venue.id}`}
+                        className="hover:text-foreground transition-colors truncate max-w-[180px] sm:max-w-[260px]"
+                    >
+                        {field.venue.name}
+                    </Link>
+                    <ChevronRight className="h-3.5 w-3.5 shrink-0" />
+                    <span className="font-medium text-foreground truncate max-w-[180px] sm:max-w-xs">
+                        {field.name}
+                    </span>
+                </nav>
+
+                <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleShare}
+                    className="h-8 gap-1.5 rounded-full text-xs font-medium"
+                >
+                    <Share2 className="h-3.5 w-3.5" />
+                    Bagikan
                 </Button>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 xl:gap-10 relative">
-                {/* Left Column: Media & Content (span 2) */}
-                <div className="lg:col-span-2 space-y-8">
-                    {/* Header Section (Mobile Only - usually shown above image on mobile) */}
-                    <div className="block lg:hidden space-y-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Badge
-                                variant="secondary"
-                                className="text-primary bg-primary/10 rounded-full px-3 py-1"
-                            >
-                                {field.sportType.name}
-                            </Badge>
-                            {field.isClosed && (
-                                <Badge
-                                    variant="destructive"
-                                    className="rounded-full px-3 py-1"
-                                >
-                                    Tutup
-                                </Badge>
-                            )}
-                            <div className="flex items-center gap-1 text-sm text-foreground font-medium ml-1">
-                                <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                                <span>
-                                    {field.rating?.toFixed(1) || "0.0"}
-                                </span>
-                                <span className="text-muted-foreground">
-                                    ({field.reviewCount || 0} ulasan)
-                                </span>
-                            </div>
-                        </div>
-                        <h1 className="text-3xl font-bold tracking-tight">
-                            {field.name}
-                        </h1>
-                        <Link
-                            href={`/venues/${field.venue.id}`}
-                            className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors text-sm font-medium"
+            {/* Above-the-Fold Header */}
+            <header className="mb-6 space-y-2.5">
+                <div className="flex flex-wrap items-center gap-3">
+                    <h1 className="text-2xl sm:text-3xl xl:text-4xl font-bold tracking-tight text-foreground">
+                        {field.name}
+                    </h1>
+                    {field.isClosed && (
+                        <Badge
+                            variant="destructive"
+                            className="rounded-md px-2.5 py-0.5 text-xs font-medium"
                         >
-                            <MapPin className="h-4 w-4 shrink-0 text-primary" />
-                            <span>{field.venue.name}</span>
-                        </Link>
-                    </div>
+                            Tutup Sementara
+                        </Badge>
+                    )}
+                </div>
 
-                    {/* Image Carousel */}
-                    <div className="rounded-2xl overflow-hidden border border-border/60 shadow-md bg-muted/20">
-                        <MediaCarousel
-                            photos={field.photos || []}
-                            alt={field.name}
-                            placeholderIcon={
-                                <Trophy className="h-24 w-24 text-muted-foreground/20" />
-                            }
-                        />
-                    </div>
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-muted-foreground">
+                    <a
+                        href="#ulasan"
+                        className="inline-flex items-center gap-1 text-foreground hover:text-primary transition-colors"
+                    >
+                        <Star className="h-3.5 w-3.5 fill-yellow-400 text-yellow-400" />
+                        <span className="font-semibold tabular-nums">
+                            {field.rating ? field.rating.toFixed(1) : "Baru"}
+                        </span>
+                        <span className="text-muted-foreground tabular-nums">
+                            ({field.reviewCount || 0} ulasan)
+                        </span>
+                    </a>
+                    <span aria-hidden="true">&middot;</span>
+                    <span className="font-medium text-foreground">
+                        {field.sportType.name}
+                    </span>
+                    <span aria-hidden="true">&middot;</span>
+                    <Link
+                        href={`/venues/${field.venue.id}`}
+                        className="inline-flex items-center gap-1.5 hover:text-primary transition-colors"
+                    >
+                        <Building2 className="h-3.5 w-3.5 shrink-0" />
+                        <span className="underline-offset-4 hover:underline">
+                            {field.venue.name}
+                        </span>
+                    </Link>
+                    {field.venue.city && (
+                        <>
+                            <span aria-hidden="true">&middot;</span>
+                            <span>
+                                {[field.venue.district, field.venue.city]
+                                    .filter(Boolean)
+                                    .join(", ")}
+                            </span>
+                        </>
+                    )}
+                </div>
+            </header>
 
-                    {/* Content Section */}
-                    <div className="space-y-8">
-                        {/* Header Section (Desktop Only) */}
-                        <div className="hidden lg:block space-y-3">
-                            <div className="flex flex-wrap items-center gap-2.5">
-                                <Badge
-                                    variant="secondary"
-                                    className="text-primary bg-primary/10 hover:bg-primary/20 px-3 py-1 text-sm font-medium rounded-full"
-                                >
-                                    {field.sportType.name}
-                                </Badge>
-                                {field.isClosed && (
-                                    <Badge
-                                        variant="destructive"
-                                        className="rounded-full px-3 py-1"
-                                    >
-                                        Tutup
-                                    </Badge>
-                                )}
-                                <div className="flex items-center gap-1 text-sm text-foreground font-medium ml-1">
-                                    <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                                    <span>
-                                        {field.rating?.toFixed(1) || "0.0"}
-                                    </span>
-                                    <span className="text-muted-foreground">
-                                        ({field.reviewCount || 0} ulasan)
-                                    </span>
-                                </div>
-                            </div>
-                            <h1 className="text-3xl xl:text-4xl font-bold tracking-tight text-foreground">
-                                {field.name}
-                            </h1>
-                            <Link
-                                href={`/venues/${field.venue.id}`}
-                                className="inline-flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors text-base font-medium"
-                            >
-                                <MapPin className="h-4 w-4 shrink-0 text-primary" />
-                                <span>{field.venue.name}</span>
-                            </Link>
-                        </div>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-10 relative items-start">
+                {/* Left Column: Gallery, Details, Schedule/Pricing, Location & Reviews */}
+                <div className="lg:col-span-8 space-y-10 min-w-0">
+                    {/* Photo Gallery */}
+                    <FieldGallery
+                        photos={field.photos || []}
+                        fieldName={field.name}
+                        sportTypeName={field.sportType.name}
+                    />
 
-                        {/* Description */}
-                        <div className="rounded-2xl border border-border/60 bg-card/60 p-6 space-y-3">
-                            <h3 className="text-lg font-semibold">
+                    {/* Description & Venue Quick Strip */}
+                    <section className="rounded-2xl border border-border bg-card p-6 space-y-5">
+                        <div className="space-y-2.5">
+                            <h2 className="text-lg font-semibold text-foreground">
                                 Tentang Lapangan Ini
-                            </h3>
-                            <p className="text-muted-foreground leading-relaxed whitespace-pre-line text-sm sm:text-base">
+                            </h2>
+                            <p className="text-muted-foreground leading-relaxed whitespace-pre-line text-sm sm:text-base max-w-[72ch]">
                                 {field.description ||
-                                    "Belum ada deskripsi untuk lapangan ini."}
+                                    "Belum ada deskripsi khusus untuk lapangan ini."}
                             </p>
                         </div>
 
-                        {/* Schedule */}
-                        <div className="space-y-4">
-                            <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-2">
-                                    <CalendarDays className="h-5 w-5 text-primary" />
-                                    <h3 className="text-xl font-semibold">
-                                        Jadwal Mingguan
-                                    </h3>
+                        <div className="pt-4 border-t border-border/70 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                            <div className="flex items-start gap-3 min-w-0">
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                                    <MapPin className="h-5 w-5" />
                                 </div>
-                                {field.schedules && field.schedules.length > 0 && (
-                                    <Badge variant="outline" className="text-xs">
-                                        Jadwal Khusus Lapangan
-                                    </Badge>
+                                <div className="min-w-0 space-y-0.5">
+                                    <p className="text-sm font-semibold text-foreground truncate">
+                                        {field.venue.name}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground leading-relaxed">
+                                        {venueFullAddress ||
+                                            "Lihat detail alamat di halaman tempat olahraga."}
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                {venueFullAddress && (
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        asChild
+                                        className="h-9 rounded-xl gap-1.5 text-xs font-medium"
+                                    >
+                                        <a
+                                            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                                                `${field.venue.name} ${venueFullAddress}`
+                                            )}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                        >
+                                            Google Maps
+                                            <ExternalLink className="h-3.5 w-3.5" />
+                                        </a>
+                                    </Button>
                                 )}
+                                <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    asChild
+                                    className="h-9 rounded-xl text-xs font-medium"
+                                >
+                                    <Link href={`/venues/${field.venue.id}`}>
+                                        Profil Tempat Olahraga
+                                    </Link>
+                                </Button>
                             </div>
-                            <Card className="rounded-2xl border-border/60 bg-card/60 shadow-none">
-                                <CardContent className="pt-6">
-                                    <ScheduleDisplay
-                                        schedules={
-                                            field.schedules &&
-                                            field.schedules.length > 0
-                                                ? field.schedules
-                                                : field.venue.schedules || []
-                                        }
-                                    />
-                                </CardContent>
-                            </Card>
+                        </div>
+                    </section>
+
+                    {/* Weekly Schedule, Pricing Tiers & Upcoming Blocks */}
+                    <FieldSchedulePricing
+                        schedules={effectiveSchedules}
+                        hasFieldOverride={hasFieldOverride}
+                        basePricePerHour={field.pricePerHour}
+                        pricingRules={field.pricingRules || []}
+                        upcomingBlocks={field.blocks || []}
+                    />
+
+                    {/* Reviews Section */}
+                    <section
+                        id="ulasan"
+                        className="rounded-2xl border border-border bg-card p-6 space-y-6 scroll-mt-24"
+                    >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <h2 className="text-xl font-semibold tracking-tight text-foreground">
+                                Ulasan &amp; Penilaian
+                            </h2>
+                            <span className="text-sm text-muted-foreground tabular-nums">
+                                {field.reviewCount || 0} ulasan tercatat
+                            </span>
                         </div>
 
-                        {/* Dynamic Pricing Tiers (if configured) */}
-                        {field.pricingRules &&
-                            field.pricingRules.some((r) => r.isActive) && (
-                                <div className="space-y-4">
-                                    <div className="flex items-center gap-2">
-                                        <Tag className="h-5 w-5 text-primary" />
-                                        <h3 className="text-xl font-semibold">
-                                            Daftar Tarif per Sesi
-                                        </h3>
-                                    </div>
-                                    <Card className="rounded-2xl border-border/60 bg-card/60 shadow-none">
-                                        <CardContent className="pt-6 space-y-2.5">
-                                            <div className="flex items-center justify-between text-sm pb-2 border-b border-border/50">
-                                                <span className="text-muted-foreground">
-                                                    Tarif Dasar (Default)
-                                                </span>
-                                                <span className="font-semibold tabular-nums">
-                                                    {formatPrice(
-                                                        field.pricePerHour
-                                                    )}{" "}
-                                                    / jam
-                                                </span>
-                                            </div>
-                                            {field.pricingRules
-                                                .filter((r) => r.isActive)
-                                                .map((rule) => {
-                                                    const dayNames = [
-                                                        "Min",
-                                                        "Sen",
-                                                        "Sel",
-                                                        "Rab",
-                                                        "Kam",
-                                                        "Jum",
-                                                        "Sab",
-                                                    ];
-                                                    const daysText =
-                                                        rule.daysOfWeek
-                                                            .map(
-                                                                (d) =>
-                                                                    dayNames[d]
-                                                            )
-                                                            .join(", ");
-                                                    const fmtMin = (
-                                                        m: number
-                                                    ) =>
-                                                        `${Math.floor(m / 60)
-                                                            .toString()
-                                                            .padStart(
-                                                                2,
-                                                                "0"
-                                                            )}:${(m % 60)
-                                                            .toString()
-                                                            .padStart(2, "0")}`;
-                                                    return (
-                                                        <div
-                                                            key={rule.id}
-                                                            className="flex items-center justify-between text-sm py-1.5 border-b border-muted last:border-0"
-                                                        >
-                                                            <div>
-                                                                <p className="font-medium">
-                                                                    {rule.name}
-                                                                </p>
-                                                                <p className="text-xs text-muted-foreground">
-                                                                    {daysText}{" "}
-                                                                    &middot;{" "}
-                                                                    {fmtMin(
-                                                                        rule.startMinute
-                                                                    )}{" "}
-                                                                    –{" "}
-                                                                    {fmtMin(
-                                                                        rule.endMinute
-                                                                    )}
-                                                                </p>
-                                                            </div>
-                                                            <span className="font-bold text-primary tabular-nums">
-                                                                {formatPrice(
-                                                                    rule.pricePerHour
-                                                                )}{" "}
-                                                                / jam
-                                                            </span>
-                                                        </div>
-                                                    );
-                                                })}
-                                        </CardContent>
-                                    </Card>
-                                </div>
-                            )}
+                        <FieldRatingSummary
+                            rating={field.rating || 0}
+                            reviewCount={field.reviewCount || 0}
+                            ratingCounts={
+                                field.ratingCounts as
+                                    | Record<string, number>
+                                    | undefined
+                            }
+                            selectedRatings={selectedRatings}
+                            onToggleRating={handleToggleRating}
+                        />
 
-                        {/* Reviews */}
-                        <div className="rounded-2xl border border-border/60 bg-card/60 p-6 space-y-6">
-                            <div className="flex items-center justify-between">
-                                <h3 className="text-xl font-semibold">
-                                    Ulasan &amp; Penilaian
-                                </h3>
-                            </div>
-                            <ReviewList
-                                reviews={field.reviews?.data || []}
-                                meta={field.reviews?.meta}
-                                onPageChange={setPage}
-                                onRatingChange={(rating) => {
-                                    setPage(1);
-                                    setSelectedRatings((prev) =>
-                                        prev.includes(rating)
-                                            ? prev.filter((r) => r !== rating)
-                                            : [...prev, rating]
-                                    );
-                                }}
-                                onClearFilter={() => setSelectedRatings([])}
-                                selectedRatings={selectedRatings}
-                            />
-                        </div>
-                    </div>
+                        <ReviewList
+                            reviews={field.reviews?.data || []}
+                            meta={field.reviews?.meta}
+                            onPageChange={setPage}
+                            onRatingChange={handleToggleRating}
+                            onClearFilter={() => {
+                                setPage(1);
+                                setSelectedRatings([]);
+                            }}
+                            selectedRatings={selectedRatings}
+                        />
+                    </section>
                 </div>
 
-                {/* Right Column: Sticky Booking Card */}
-                <div className="lg:col-span-1">
+                {/* Right Column: Interactive Sticky Booking Card */}
+                <div className="lg:col-span-4">
                     <FieldBookingSidebar
+                        fieldId={fieldId}
                         pricePerHour={field.pricePerHour}
+                        minPrice={minPrice}
+                        maxPrice={maxPrice}
+                        hasDynamicPricing={activePricingRules.length > 0}
+                        todayScheduleText={todayScheduleText}
                         isClosed={field.isClosed}
-                        isRoleRestricted={Boolean(user && user.role !== "USER")}
+                        isRoleRestricted={Boolean(
+                            user && user.role !== "USER"
+                        )}
                         onBook={handleBook}
                     />
                 </div>
@@ -356,6 +395,8 @@ export default function FieldDetailPage() {
                 pricePerHour={field.pricePerHour}
                 isOpen={isBookingModalOpen}
                 onClose={() => setIsBookingModalOpen(false)}
+                initialDate={prefillDate}
+                initialTime={prefillTime}
             />
         </div>
     );

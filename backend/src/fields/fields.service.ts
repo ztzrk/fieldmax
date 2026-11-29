@@ -1,7 +1,6 @@
 import { Prisma, User } from "@prisma/client";
 import imagekit from "../lib/imagekit";
 import prisma from "../db";
-import { toZonedTime } from "date-fns-tz";
 import {
     CreateField,
     UpdateField,
@@ -350,11 +349,26 @@ export class FieldsService {
         if (!field) throw new NotFoundError("Field not found");
 
         const totalPages = Math.ceil(totalReviews / limit);
+        const ratingCounts: Record<string, number> = {
+            "5": 0,
+            "4": 0,
+            "3": 0,
+            "2": 0,
+            "1": 0,
+        };
+        for (const group of ratingGroup) {
+            const countObj =
+                typeof group._count === "object" && group._count !== null
+                    ? group._count
+                    : undefined;
+            ratingCounts[String(group.rating)] = countObj?.rating ?? 0;
+        }
 
         const response = {
             ...field,
             rating: rating._avg.rating || 0,
             reviewCount: rating._count.rating || 0,
+            ratingCounts,
             reviews: {
                 data: reviews,
                 meta: {
@@ -556,7 +570,6 @@ export class FieldsService {
     }
 
     public async getAvailability(fieldId: string, query: GetAvailability) {
-        const TIMEZONE = "Asia/Jakarta";
         const includeMeta = query.includeMeta === "true";
         const field = await prisma.field.findUnique({
             where: { id: fieldId },
@@ -573,8 +586,9 @@ export class FieldsService {
                 : [];
         }
 
-        const requestDate = toZonedTime(query.date, TIMEZONE);
-        const dayOfWeek = requestDate.getDay();
+        const targetDateStr = query.date.split("T")[0];
+        const targetDate = new Date(targetDateStr);
+        const dayOfWeek = targetDate.getUTCDay();
 
         const effectiveSchedule = await resolveEffectiveDaySchedule(
             fieldId,
@@ -582,7 +596,6 @@ export class FieldsService {
             dayOfWeek
         );
 
-        const targetDate = new Date(query.date.split("T")[0]);
         const blocks = await prisma.fieldBlock.findMany({
             where: {
                 fieldId,
