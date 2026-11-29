@@ -13,15 +13,39 @@ import { BackendErrorResponse } from "@/types/error";
 import {
     BookingFormSchema,
     BookingQuerySchema,
+    RescheduleBooking,
 } from "@/lib/schema/booking.schema";
 import { queryKeys } from "@/lib/queryKeys";
 import { toCsvParam } from "@/lib/utils";
 
-export function useFieldAvailability(fieldId: string, date: string) {
+function extractErrorMessage(error: AxiosError<BackendErrorResponse>, fallback: string) {
+    return (
+        error.response?.data?.error?.message ||
+        error.response?.data?.message ||
+        (error.request
+            ? "Tidak dapat terhubung ke server. Periksa koneksi Anda."
+            : error.message) ||
+        fallback
+    );
+}
+
+export function useFieldAvailability(
+    fieldId: string,
+    date: string,
+    excludeBookingId?: string
+) {
     return useQuery({
-        queryKey: queryKeys.bookings.availability(fieldId, date),
+        queryKey: queryKeys.bookings.availability(
+            fieldId,
+            date,
+            excludeBookingId
+        ),
         queryFn: async () => {
-            const response = await FieldService.getAvailability(fieldId, date);
+            const response = await FieldService.getAvailability(
+                fieldId,
+                date,
+                excludeBookingId
+            );
             return response.data;
         },
         enabled: !!fieldId && !!date,
@@ -125,11 +149,149 @@ export function useCheckInBooking() {
             });
         },
         onError: (error: AxiosError<BackendErrorResponse>) => {
-            const msg =
-                error.response?.data?.error?.message ||
-                error.response?.data?.message ||
-                "Gagal melakukan check-in.";
+            const msg = extractErrorMessage(error, "Gagal melakukan check-in.");
             toast.error(msg);
+        },
+    });
+}
+
+export function useRequestReschedule(bookingId: string) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (data: RescheduleBooking) =>
+            BookingService.requestReschedule(bookingId, data),
+        onSuccess: () => {
+            toast.success("Pengajuan perubahan jadwal berhasil dikirim.", {
+                description:
+                    "Menunggu persetujuan Mitra. Anda akan mendapat notifikasi melalui email.",
+            });
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.bookings._def,
+            });
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.bookings.detail(bookingId),
+            });
+            queryClient.invalidateQueries({
+                queryKey: ["renter-reschedules"],
+            });
+        },
+        onError: (error: AxiosError<BackendErrorResponse>) => {
+            toast.error(
+                extractErrorMessage(
+                    error,
+                    "Gagal mengajukan perubahan jadwal."
+                )
+            );
+        },
+    });
+}
+
+export function useCancelRescheduleRequest(bookingId: string) {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (requestId: string) =>
+            BookingService.cancelRescheduleRequest(bookingId, requestId),
+        onSuccess: () => {
+            toast.success("Pengajuan perubahan jadwal berhasil dibatalkan.");
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.bookings._def,
+            });
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.bookings.detail(bookingId),
+            });
+            queryClient.invalidateQueries({
+                queryKey: ["renter-reschedules"],
+            });
+        },
+        onError: (error: AxiosError<BackendErrorResponse>) => {
+            toast.error(
+                extractErrorMessage(
+                    error,
+                    "Gagal membatalkan pengajuan perubahan jadwal."
+                )
+            );
+        },
+    });
+}
+
+export function useRenterRescheduleRequests(params: {
+    page: number;
+    limit: number;
+    status?: string | string[];
+    search?: string;
+}) {
+    const statusParam = toCsvParam(params.status);
+    return useQuery({
+        queryKey: queryKeys.bookings.renterReschedules({
+            page: params.page,
+            limit: params.limit,
+            status: statusParam,
+            search: params.search,
+        }),
+        queryFn: () =>
+            RenterService.getRescheduleRequests({
+                page: params.page,
+                limit: params.limit,
+                status: statusParam,
+                search: params.search,
+            }),
+        placeholderData: keepPreviousData,
+        refetchInterval: 60000,
+    });
+}
+
+export function useApproveRescheduleRequest() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: (requestId: string) =>
+            RenterService.approveRescheduleRequest(requestId),
+        onSuccess: () => {
+            toast.success("Pengajuan perubahan jadwal disetujui.");
+            queryClient.invalidateQueries({
+                queryKey: ["renter-reschedules"],
+            });
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.bookings._def,
+            });
+        },
+        onError: (error: AxiosError<BackendErrorResponse>) => {
+            toast.error(
+                extractErrorMessage(
+                    error,
+                    "Gagal menyetujui pengajuan perubahan jadwal."
+                )
+            );
+        },
+    });
+}
+
+export function useRejectRescheduleRequest() {
+    const queryClient = useQueryClient();
+    return useMutation({
+        mutationFn: ({
+            requestId,
+            rejectionReason,
+        }: {
+            requestId: string;
+            rejectionReason: string;
+        }) =>
+            RenterService.rejectRescheduleRequest(requestId, rejectionReason),
+        onSuccess: () => {
+            toast.success("Pengajuan perubahan jadwal ditolak.");
+            queryClient.invalidateQueries({
+                queryKey: ["renter-reschedules"],
+            });
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.bookings._def,
+            });
+        },
+        onError: (error: AxiosError<BackendErrorResponse>) => {
+            toast.error(
+                extractErrorMessage(
+                    error,
+                    "Gagal menolak pengajuan perubahan jadwal."
+                )
+            );
         },
     });
 }

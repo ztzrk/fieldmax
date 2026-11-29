@@ -2,6 +2,10 @@ import { Request, Response } from "express";
 import { RenterService } from "./renter.service";
 import { asyncHandler } from "../utils/asyncHandler";
 import { sendSuccess, sendError } from "../utils/response";
+import {
+    RejectReschedule,
+    RescheduleQuerySchema,
+} from "../schemas/bookings.schema";
 
 export class RenterController {
     constructor(private service: RenterService) {}
@@ -189,6 +193,58 @@ export class RenterController {
             const renterId = req.params.id;
             const data = await this.service.getPublicProfile(renterId);
             sendSuccess(res, data, "Public profile retrieved");
+        }
+    );
+
+    public getRescheduleRequests = asyncHandler(
+        async (req: Request, res: Response) => {
+            const renterId = req.user!.id;
+            const query = req.query as unknown as RescheduleQuerySchema;
+            const result = await this.service.findRescheduleRequests(
+                renterId,
+                query
+            );
+            sendSuccess(
+                res,
+                result.data,
+                "Reschedule requests retrieved",
+                200,
+                result.meta
+            );
+        }
+    );
+
+    public approveRescheduleRequest = asyncHandler(
+        async (req: Request, res: Response) => {
+            const renterId = req.user!.id;
+            const requestId = req.params.id;
+            const data = await this.service.approveRescheduleRequest(
+                renterId,
+                requestId
+            );
+            sendSuccess(
+                res,
+                data,
+                "Pengajuan perubahan jadwal berhasil disetujui."
+            );
+        }
+    );
+
+    public rejectRescheduleRequest = asyncHandler(
+        async (req: Request, res: Response) => {
+            const renterId = req.user!.id;
+            const requestId = req.params.id;
+            const { rejectionReason }: RejectReschedule = req.body;
+            const data = await this.service.rejectRescheduleRequest(
+                renterId,
+                requestId,
+                rejectionReason
+            );
+            sendSuccess(
+                res,
+                data,
+                "Pengajuan perubahan jadwal berhasil ditolak."
+            );
         }
     );
 }

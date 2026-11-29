@@ -4,6 +4,10 @@ import { authMiddleware } from "../middleware/auth.middleware";
 import { renterOnlyMiddleware } from "../middleware/permission.middleware";
 import { validateRequest } from "../middleware/validate.middleware";
 import { paginationSchema } from "../schemas/pagination.schema";
+import {
+    rejectRescheduleSchema,
+    rescheduleQuerySchema,
+} from "../schemas/bookings.schema";
 import { z } from "zod";
 
 export class RenterRoute {
@@ -143,6 +147,30 @@ export class RenterRoute {
             authMiddleware,
             renterOnlyMiddleware,
             this.controller.completeBooking
+        );
+
+        // Reschedule requests routes
+        this.router.get(
+            `${this.path}/reschedules`,
+            authMiddleware,
+            renterOnlyMiddleware,
+            validateRequest(z.object({ query: rescheduleQuerySchema })),
+            this.controller.getRescheduleRequests
+        );
+
+        this.router.put(
+            `${this.path}/reschedules/:id/approve`,
+            authMiddleware,
+            renterOnlyMiddleware,
+            this.controller.approveRescheduleRequest
+        );
+
+        this.router.put(
+            `${this.path}/reschedules/:id/reject`,
+            authMiddleware,
+            renterOnlyMiddleware,
+            validateRequest(z.object({ body: rejectRescheduleSchema })),
+            this.controller.rejectRescheduleRequest
         );
 
         // Fields routes: static paths first

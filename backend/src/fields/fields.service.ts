@@ -561,6 +561,9 @@ export class FieldsService {
                 fieldId: fieldId,
                 bookingDate: targetDate,
                 status: { in: ["CONFIRMED", "PENDING"] },
+                ...(query.excludeBookingId
+                    ? { id: { not: query.excludeBookingId } }
+                    : {}),
             },
             select: { startTime: true, endTime: true },
         });

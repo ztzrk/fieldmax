@@ -73,8 +73,23 @@ export const queryKeys = {
             sortOrder?: "asc" | "desc";
         }) => ["bookings", params] as const,
         detail: (id: string) => ["booking", id] as const,
-        availability: (fieldId: string, date: string) =>
-            ["field-availability", fieldId, date] as const,
+        availability: (
+            fieldId: string,
+            date: string,
+            excludeBookingId?: string
+        ) =>
+            [
+                "field-availability",
+                fieldId,
+                date,
+                excludeBookingId ?? null,
+            ] as const,
+        renterReschedules: (params?: {
+            page?: number;
+            limit?: number;
+            status?: string;
+            search?: string;
+        }) => ["renter-reschedules", params ?? {}] as const,
         _def: ["bookings"] as const,
     },
     dashboard: {

@@ -1,7 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { Clock, MapPin, ArrowRight, Ticket, Trophy } from "lucide-react";
+import {
+    Clock,
+    MapPin,
+    ArrowRight,
+    Ticket,
+    Trophy,
+    CalendarClock,
+} from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -93,6 +100,11 @@ export function BookingCard({ booking, onReview, isPast }: BookingCardProps) {
         dotClass: "bg-muted-foreground",
         stubAccent: "from-muted/40 to-transparent",
     };
+
+    const hasPendingReschedule = booking.rescheduleRequests?.some(
+        (r) => r.status === "PENDING"
+    );
+    const hasRescheduled = (booking.rescheduleCount ?? 0) > 0;
 
     const bookingDateObj = new Date(booking.bookingDate);
     const weekday = bookingDateObj.toLocaleDateString("id-ID", {
@@ -208,6 +220,18 @@ export function BookingCard({ booking, onReview, isPast }: BookingCardProps) {
 
                     {/* Actions Row */}
                     <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                        {hasPendingReschedule && (
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 border border-amber-500/20">
+                                <CalendarClock className="w-3 h-3" />
+                                Pengajuan Ubah Jadwal
+                            </span>
+                        )}
+                        {!hasPendingReschedule && hasRescheduled && (
+                            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-600 border border-blue-500/20">
+                                <CalendarClock className="w-3 h-3" />
+                                Jadwal Diubah
+                            </span>
+                        )}
                         {canReview && onReview && (
                             <Button
                                 size="sm"

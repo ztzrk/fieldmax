@@ -2,6 +2,7 @@ import { api } from "@/lib/api";
 import {
     BookingFormSchema,
     BookingQuerySchema,
+    RescheduleBooking,
 } from "@fieldmax/shared";
 
 const BookingService = {
@@ -23,6 +24,16 @@ const BookingService = {
     },
     cancel: async (id: string) => {
         const response = await api.post(`/bookings/${id}/cancel`);
+        return response.data;
+    },
+    requestReschedule: async (id: string, data: RescheduleBooking) => {
+        const response = await api.post(`/bookings/${id}/reschedule`, data);
+        return response.data;
+    },
+    cancelRescheduleRequest: async (bookingId: string, requestId: string) => {
+        const response = await api.post(
+            `/bookings/${bookingId}/reschedule/${requestId}/cancel`
+        );
         return response.data;
     },
 };

@@ -253,12 +253,26 @@ export const columns: ColumnDef<BookingResponseSchema>[] = [
             const bookingDate = row.getValue("bookingDate") as string;
             const startTime = row.original.startTime;
             const endTime = row.original.endTime;
+            const hasPending = row.original.rescheduleRequests?.some(
+                (r) => r.status === "PENDING"
+            );
+            const hasRescheduled = (row.original.rescheduleCount ?? 0) > 0;
             return (
-                <div className="flex flex-col">
+                <div className="flex flex-col gap-0.5">
                     <span>{formatDate(bookingDate)}</span>
                     <span className="text-xs text-muted-foreground tabular-nums">
                         {formatTime(startTime)} – {formatTime(endTime)}
                     </span>
+                    {hasPending && (
+                        <span className="text-[10px] font-medium text-amber-600">
+                            Ajuan ubah jadwal
+                        </span>
+                    )}
+                    {!hasPending && hasRescheduled && (
+                        <span className="text-[10px] font-medium text-blue-600">
+                            Jadwal diubah
+                        </span>
+                    )}
                 </div>
             );
         },

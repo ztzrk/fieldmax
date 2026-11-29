@@ -7,6 +7,7 @@ import { z } from "zod";
 import {
     bookingQuerySchema,
     createBookingSchema,
+    rescheduleBookingSchema,
 } from "../schemas/bookings.schema";
 
 export class BookingsRoute {
@@ -45,6 +46,17 @@ export class BookingsRoute {
             `${this.path}/:bookingId/cancel`,
             authMiddleware,
             this.controller.cancelBooking
+        );
+        this.router.post(
+            `${this.path}/:bookingId/reschedule`,
+            authMiddleware,
+            validateRequest(z.object({ body: rescheduleBookingSchema })),
+            this.controller.requestReschedule
+        );
+        this.router.post(
+            `${this.path}/:bookingId/reschedule/:requestId/cancel`,
+            authMiddleware,
+            this.controller.cancelRescheduleRequest
         );
     }
 }

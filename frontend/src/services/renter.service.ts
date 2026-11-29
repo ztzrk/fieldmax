@@ -1,5 +1,47 @@
 import { api } from "@/lib/api";
-import { ApiResponse } from "@fieldmax/shared";
+import { ApiResponse, RescheduleStatusType } from "@fieldmax/shared";
+
+export interface RenterRescheduleRequest {
+    id: string;
+    bookingId: string;
+    requestedById: string;
+    reviewedById?: string | null;
+    oldBookingDate: string;
+    oldStartTime: string;
+    oldEndTime: string;
+    newBookingDate: string;
+    newStartTime: string;
+    newEndTime: string;
+    reason?: string | null;
+    rejectionReason?: string | null;
+    status: RescheduleStatusType;
+    reviewedAt?: string | null;
+    createdAt: string;
+    updatedAt: string;
+    booking: {
+        id: string;
+        bookingDate: string;
+        startTime: string;
+        endTime: string;
+        status: string;
+        totalPrice: number;
+        rescheduleCount: number;
+        user: {
+            id: string;
+            fullName: string;
+            email: string;
+            phoneNumber?: string | null;
+        };
+        field: {
+            id: string;
+            name: string;
+            venue: {
+                id: string;
+                name: string;
+            };
+        };
+    };
+}
 
 export interface VenueRevenue {
     venueId: string;
@@ -119,6 +161,31 @@ const RenterService = {
     },
     checkInBooking: async (code: string) => {
         const response = await api.post("/renter/bookings/check-in", { code });
+        return response.data;
+    },
+    getRescheduleRequests: async (params?: {
+        page?: number;
+        limit?: number;
+        status?: string;
+        search?: string;
+    }) => {
+        const response = await api.get("/renter/reschedules", { params });
+        return response.data;
+    },
+    approveRescheduleRequest: async (requestId: string) => {
+        const response = await api.put(
+            `/renter/reschedules/${requestId}/approve`
+        );
+        return response.data;
+    },
+    rejectRescheduleRequest: async (
+        requestId: string,
+        rejectionReason: string
+    ) => {
+        const response = await api.put(
+            `/renter/reschedules/${requestId}/reject`,
+            { rejectionReason }
+        );
         return response.data;
     },
 };

@@ -61,6 +61,17 @@ export const PAYMENT_STATUS_META: Record<
     FAILED: { label: "Gagal", tone: "destructive" },
 };
 
+export const RESCHEDULE_STATUS_META: Record<
+    string,
+    { label: string; tone: StatusTone }
+> = {
+    PENDING: { label: "Menunggu Persetujuan", tone: "warning" },
+    APPROVED: { label: "Disetujui", tone: "success" },
+    REJECTED: { label: "Ditolak", tone: "destructive" },
+    CANCELLED: { label: "Dibatalkan", tone: "neutral" },
+    EXPIRED: { label: "Kedaluwarsa", tone: "neutral" },
+};
+
 export const USER_ROLE_META: Record<
     string,
     { label: string; tone: StatusTone }

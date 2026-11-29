@@ -78,9 +78,16 @@ const FieldService = {
         });
         return response.data;
     },
-    getAvailability: async (fieldId: string, date: string) => {
+    getAvailability: async (
+        fieldId: string,
+        date: string,
+        excludeBookingId?: string
+    ) => {
         const response = await api.get(`/fields/${fieldId}/availability`, {
-            params: { date },
+            params: {
+                date,
+                ...(excludeBookingId ? { excludeBookingId } : {}),
+            },
         });
         return response.data;
     },

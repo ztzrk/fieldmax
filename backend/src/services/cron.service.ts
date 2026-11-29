@@ -1,6 +1,7 @@
 import cron from "node-cron";
 import prisma from "../db";
 import { logger } from "../utils/logger";
+import { combineBookingDateAndTime } from "../utils/bookingSchedule";
 
 export class CronService {
     public static init() {
@@ -129,6 +130,44 @@ export class CronService {
                 if (prunedSessions.count > 0) {
                     logger.info(
                         `[Cron] Pruned ${prunedSessions.count} expired sessions.`,
+                    );
+                }
+
+                // 4. Auto-expire pending reschedule requests once the old booking start time has passed
+                const pendingReschedules =
+                    await prisma.rescheduleRequest.findMany({
+                        where: {
+                            status: "PENDING",
+                            oldBookingDate: { lte: now },
+                        },
+                        select: {
+                            id: true,
+                            oldBookingDate: true,
+                            oldStartTime: true,
+                        },
+                    });
+
+                const expiredRescheduleIds = pendingReschedules
+                    .filter(
+                        (req) =>
+                            combineBookingDateAndTime(
+                                req.oldBookingDate,
+                                req.oldStartTime
+                            ) <= now
+                    )
+                    .map((req) => req.id);
+
+                if (expiredRescheduleIds.length > 0) {
+                    const expiredResult =
+                        await prisma.rescheduleRequest.updateMany({
+                            where: {
+                                id: { in: expiredRescheduleIds },
+                                status: "PENDING",
+                            },
+                            data: { status: "EXPIRED" },
+                        });
+                    logger.info(
+                        `[Cron] Expired ${expiredResult.count} stale reschedule requests.`
                     );
                 }
             } catch (error) {

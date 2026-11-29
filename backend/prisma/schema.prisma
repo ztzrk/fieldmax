@@ -23,8 +23,10 @@ model User {
   profile       UserProfile?
   venues        Venue[]
   resetTokens   ResetToken[]
-  reports       Report[]
-  reportReplies ReportReply[]
+  reports                     Report[]
+  reportReplies               ReportReply[]
+  rescheduleRequestsRequested RescheduleRequest[] @relation("RescheduleRequester")
+  rescheduleRequestsReviewed  RescheduleRequest[] @relation("RescheduleReviewer")
 
   @@index([fullName])
   @@map("users")
@@ -155,20 +157,23 @@ model FieldPhoto {
 }
 
 model Booking {
-  id          String        @id @default(uuid())
-  userId      String        @map("user_id")
-  fieldId     String        @map("field_id")
-  bookingDate DateTime      @map("booking_date") @db.Date
-  startTime   DateTime      @map("start_time") @db.Time(6)
-  endTime     DateTime      @map("end_time") @db.Time(6)
-  totalPrice  Float         @map("total_price")
-  status      BookingStatus @default(PENDING)
-  checkedInAt DateTime?     @map("checked_in_at")
-  createdAt   DateTime      @default(now()) @map("created_at")
-  field       Field         @relation(fields: [fieldId], references: [id])
-  user        User          @relation(fields: [userId], references: [id])
-  review      Review?
-  payment     Payment?
+  id                 String              @id @default(uuid())
+  userId             String              @map("user_id")
+  fieldId            String              @map("field_id")
+  bookingDate        DateTime            @map("booking_date") @db.Date
+  startTime          DateTime            @map("start_time") @db.Time(6)
+  endTime            DateTime            @map("end_time") @db.Time(6)
+  totalPrice         Float               @map("total_price")
+  status             BookingStatus       @default(PENDING)
+  checkedInAt        DateTime?           @map("checked_in_at")
+  rescheduleCount    Int                 @default(0) @map("reschedule_count")
+  lastRescheduledAt  DateTime?           @map("last_rescheduled_at")
+  createdAt          DateTime            @default(now()) @map("created_at")
+  field              Field               @relation(fields: [fieldId], references: [id])
+  user               User                @relation(fields: [userId], references: [id])
+  review             Review?
+  payment            Payment?
+  rescheduleRequests RescheduleRequest[]
 
   @@index([userId])
   @@index([bookingDate])
@@ -176,6 +181,42 @@ model Booking {
   @@index([createdAt])
   @@index([status])
   @@map("bookings")
+}
+
+model RescheduleRequest {
+  id              String           @id @default(uuid())
+  bookingId       String           @map("booking_id")
+  requestedById   String           @map("requested_by_id")
+  reviewedById    String?          @map("reviewed_by_id")
+  oldBookingDate  DateTime         @map("old_booking_date") @db.Date
+  oldStartTime    DateTime         @map("old_start_time") @db.Time(6)
+  oldEndTime      DateTime         @map("old_end_time") @db.Time(6)
+  newBookingDate  DateTime         @map("new_booking_date") @db.Date
+  newStartTime    DateTime         @map("new_start_time") @db.Time(6)
+  newEndTime      DateTime         @map("new_end_time") @db.Time(6)
+  reason          String?
+  rejectionReason String?          @map("rejection_reason")
+  status          RescheduleStatus @default(PENDING)
+  reviewedAt      DateTime?        @map("reviewed_at")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  booking     Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  requestedBy User    @relation("RescheduleRequester", fields: [requestedById], references: [id])
+  reviewedBy  User?   @relation("RescheduleReviewer", fields: [reviewedById], references: [id])
+
+  @@index([bookingId])
+  @@index([status])
+  @@index([requestedById])
+  @@map("reschedule_requests")
+}
+
+enum RescheduleStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+  EXPIRED
 }
 
 model Payment {

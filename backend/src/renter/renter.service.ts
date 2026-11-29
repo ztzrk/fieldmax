@@ -1,7 +1,22 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../db";
 import { Pagination } from "../schemas/pagination.schema";
-import { NotFoundError, ValidationError } from "../utils/errors";
+import { RescheduleQuerySchema } from "../schemas/bookings.schema";
+import {
+    ConflictError,
+    NotFoundError,
+    ValidationError,
+} from "../utils/errors";
+import {
+    combineBookingDateAndTime,
+    formatPrismaTimeHM,
+    MAX_RESCHEDULES_PER_BOOKING,
+} from "../utils/bookingSchedule";
+import {
+    sendRescheduleApprovedEmail,
+    sendRescheduleRejectedEmail,
+} from "../lib/mailer";
+import { logger } from "../utils/logger";
 
 export class RenterService {
     public async findMyVenues(renterId: string) {
@@ -833,5 +848,387 @@ export class RenterService {
             renter,
             venues,
         };
+    }
+
+    public async findRescheduleRequests(
+        renterId: string,
+        query: RescheduleQuerySchema
+    ) {
+        const pageNum = Number(query.page) || 1;
+        const limitNum = Number(query.limit) || 10;
+        const skip = (pageNum - 1) * limitNum;
+        const search = query.search?.trim();
+
+        const whereCondition: Prisma.RescheduleRequestWhereInput = {
+            booking: {
+                field: {
+                    venue: {
+                        renterId,
+                    },
+                },
+            },
+            ...(query.status?.length ? { status: { in: query.status } } : {}),
+            ...(search
+                ? {
+                      OR: [
+                          {
+                              bookingId: {
+                                  contains: search,
+                                  mode: "insensitive",
+                              },
+                          },
+                          {
+                              booking: {
+                                  user: {
+                                      fullName: {
+                                          contains: search,
+                                          mode: "insensitive",
+                                      },
+                                  },
+                              },
+                          },
+                          {
+                              booking: {
+                                  user: {
+                                      email: {
+                                          contains: search,
+                                          mode: "insensitive",
+                                      },
+                                  },
+                              },
+                          },
+                          {
+                              booking: {
+                                  field: {
+                                      name: {
+                                          contains: search,
+                                          mode: "insensitive",
+                                      },
+                                  },
+                              },
+                          },
+                          {
+                              booking: {
+                                  field: {
+                                      venue: {
+                                          name: {
+                                              contains: search,
+                                              mode: "insensitive",
+                                          },
+                                      },
+                                  },
+                              },
+                          },
+                      ],
+                  }
+                : {}),
+        };
+
+        const [requests, total] = await prisma.$transaction([
+            prisma.rescheduleRequest.findMany({
+                where: whereCondition,
+                skip,
+                take: limitNum,
+                orderBy: [{ createdAt: "desc" }],
+                include: {
+                    booking: {
+                        select: {
+                            id: true,
+                            bookingDate: true,
+                            startTime: true,
+                            endTime: true,
+                            status: true,
+                            totalPrice: true,
+                            rescheduleCount: true,
+                            user: {
+                                select: {
+                                    id: true,
+                                    fullName: true,
+                                    email: true,
+                                    phoneNumber: true,
+                                },
+                            },
+                            field: {
+                                select: {
+                                    id: true,
+                                    name: true,
+                                    venue: {
+                                        select: {
+                                            id: true,
+                                            name: true,
+                                        },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            }),
+            prisma.rescheduleRequest.count({ where: whereCondition }),
+        ]);
+
+        return {
+            data: requests,
+            meta: {
+                total,
+                page: pageNum,
+                limit: limitNum,
+                totalPages: Math.ceil(total / limitNum),
+            },
+        };
+    }
+
+    public async approveRescheduleRequest(
+        renterId: string,
+        requestId: string
+    ) {
+        let result;
+        try {
+            result = await prisma.$transaction(
+                async (tx) => {
+                    const request = await tx.rescheduleRequest.findFirst({
+                        where: {
+                            id: requestId,
+                            booking: {
+                                field: {
+                                    venue: { renterId },
+                                },
+                            },
+                        },
+                        include: {
+                            booking: {
+                                include: {
+                                    user: {
+                                        select: {
+                                            id: true,
+                                            fullName: true,
+                                            email: true,
+                                        },
+                                    },
+                                    field: {
+                                        include: {
+                                            venue: true,
+                                        },
+                                    },
+                                    payment: true,
+                                },
+                            },
+                        },
+                    });
+
+                    if (!request) {
+                        throw new NotFoundError(
+                            "Pengajuan perubahan jadwal tidak ditemukan atau bukan milik tempat olahraga Anda."
+                        );
+                    }
+
+                    if (request.status !== "PENDING") {
+                        throw new ValidationError(
+                            "Pengajuan perubahan jadwal ini sudah diproses atau tidak lagi aktif."
+                        );
+                    }
+
+                    const { booking } = request;
+                    if (
+                        booking.status !== "CONFIRMED" ||
+                        booking.payment?.status !== "PAID" ||
+                        booking.checkedInAt
+                    ) {
+                        throw new ValidationError(
+                            "Pemesanan sudah tidak memenuhi syarat untuk perubahan jadwal."
+                        );
+                    }
+
+                    if (booking.rescheduleCount >= MAX_RESCHEDULES_PER_BOOKING) {
+                        throw new ValidationError(
+                            "Pemesanan ini telah mencapai batas maksimal perubahan jadwal."
+                        );
+                    }
+
+                    const now = new Date();
+                    const oldStart = combineBookingDateAndTime(
+                        booking.bookingDate,
+                        booking.startTime
+                    );
+                    if (oldStart <= now) {
+                        await tx.rescheduleRequest.update({
+                            where: { id: request.id },
+                            data: { status: "EXPIRED" },
+                        });
+                        throw new ValidationError(
+                            "Jadwal bermain awal sudah dimulai atau terlewat, pengajuan kedaluwarsa."
+                        );
+                    }
+
+                    const newStart = combineBookingDateAndTime(
+                        request.newBookingDate,
+                        request.newStartTime
+                    );
+                    if (newStart <= now) {
+                        throw new ValidationError(
+                            "Jadwal baru yang diajukan sudah terlewat."
+                        );
+                    }
+
+                    const overlappingBooking = await tx.booking.findFirst({
+                        where: {
+                            id: { not: booking.id },
+                            fieldId: booking.fieldId,
+                            bookingDate: request.newBookingDate,
+                            status: { in: ["CONFIRMED", "PENDING"] },
+                            startTime: { lt: request.newEndTime },
+                            endTime: { gt: request.newStartTime },
+                        },
+                    });
+
+                    if (overlappingBooking) {
+                        throw new ConflictError(
+                            "Slot waktu baru telah dipesan oleh pengguna lain. Silakan tolak pengajuan ini."
+                        );
+                    }
+
+                    await tx.booking.update({
+                        where: { id: booking.id },
+                        data: {
+                            bookingDate: request.newBookingDate,
+                            startTime: request.newStartTime,
+                            endTime: request.newEndTime,
+                            rescheduleCount: { increment: 1 },
+                            lastRescheduledAt: now,
+                        },
+                    });
+
+                    const updatedRequest = await tx.rescheduleRequest.update({
+                        where: { id: request.id },
+                        data: {
+                            status: "APPROVED",
+                            reviewedById: renterId,
+                            reviewedAt: now,
+                        },
+                    });
+
+                    return { updatedRequest, booking, request };
+                },
+                {
+                    isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+                    maxWait: 5000,
+                    timeout: 10000,
+                }
+            );
+        } catch (error) {
+            if (
+                error instanceof Prisma.PrismaClientKnownRequestError &&
+                error.code === "P2034"
+            ) {
+                throw new ConflictError(
+                    "Slot waktu baru baru saja dipesan oleh pengguna lain. Silakan coba lagi."
+                );
+            }
+            throw error;
+        }
+
+        const { updatedRequest, booking, request } = result;
+        if (booking.user?.email) {
+            try {
+                await sendRescheduleApprovedEmail({
+                    to: booking.user.email,
+                    recipientName: booking.user.fullName,
+                    venueName: booking.field.venue.name,
+                    fieldName: booking.field.name,
+                    bookingId: booking.id,
+                    oldDate: request.oldBookingDate.toISOString().split("T")[0],
+                    oldTime: `${formatPrismaTimeHM(request.oldStartTime)} - ${formatPrismaTimeHM(request.oldEndTime)}`,
+                    newDate: request.newBookingDate.toISOString().split("T")[0],
+                    newTime: `${formatPrismaTimeHM(request.newStartTime)} - ${formatPrismaTimeHM(request.newEndTime)}`,
+                });
+            } catch (err) {
+                logger.warn(
+                    `[Reschedule] Failed to send approval email to ${booking.user.email}: ${err}`
+                );
+            }
+        }
+
+        return updatedRequest;
+    }
+
+    public async rejectRescheduleRequest(
+        renterId: string,
+        requestId: string,
+        rejectionReason: string
+    ) {
+        const request = await prisma.rescheduleRequest.findFirst({
+            where: {
+                id: requestId,
+                booking: {
+                    field: {
+                        venue: { renterId },
+                    },
+                },
+            },
+            include: {
+                booking: {
+                    include: {
+                        user: {
+                            select: {
+                                id: true,
+                                fullName: true,
+                                email: true,
+                            },
+                        },
+                        field: {
+                            include: {
+                                venue: true,
+                            },
+                        },
+                    },
+                },
+            },
+        });
+
+        if (!request) {
+            throw new NotFoundError(
+                "Pengajuan perubahan jadwal tidak ditemukan atau bukan milik tempat olahraga Anda."
+            );
+        }
+
+        if (request.status !== "PENDING") {
+            throw new ValidationError(
+                "Pengajuan perubahan jadwal ini sudah diproses atau tidak lagi aktif."
+            );
+        }
+
+        const updatedRequest = await prisma.rescheduleRequest.update({
+            where: { id: request.id },
+            data: {
+                status: "REJECTED",
+                rejectionReason: rejectionReason.trim(),
+                reviewedById: renterId,
+                reviewedAt: new Date(),
+            },
+        });
+
+        const { booking } = request;
+        if (booking.user?.email) {
+            try {
+                await sendRescheduleRejectedEmail({
+                    to: booking.user.email,
+                    recipientName: booking.user.fullName,
+                    venueName: booking.field.venue.name,
+                    fieldName: booking.field.name,
+                    bookingId: booking.id,
+                    oldDate: request.oldBookingDate.toISOString().split("T")[0],
+                    oldTime: `${formatPrismaTimeHM(request.oldStartTime)} - ${formatPrismaTimeHM(request.oldEndTime)}`,
+                    newDate: request.newBookingDate.toISOString().split("T")[0],
+                    newTime: `${formatPrismaTimeHM(request.newStartTime)} - ${formatPrismaTimeHM(request.newEndTime)}`,
+                    rejectionReason: updatedRequest.rejectionReason,
+                });
+            } catch (err) {
+                logger.warn(
+                    `[Reschedule] Failed to send rejection email to ${booking.user.email}: ${err}`
+                );
+            }
+        }
+
+        return updatedRequest;
     }
 }

@@ -60,6 +60,7 @@ export const getAvailabilitySchema = z.object({
         .string()
         .date()
         .or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)),
+    excludeBookingId: z.string().uuid().optional(),
 });
 
 export type GetAvailability = z.infer<typeof getAvailabilitySchema>;

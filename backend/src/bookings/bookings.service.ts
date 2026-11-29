@@ -1,5 +1,9 @@
 import prisma from "../db";
-import { BookingQuerySchema, CreateBooking } from "../schemas/bookings.schema";
+import {
+    BookingQuerySchema,
+    CreateBooking,
+    RescheduleBooking,
+} from "../schemas/bookings.schema";
 import { Prisma, User } from "@prisma/client";
 import { config } from "../config/env";
 import {
@@ -8,6 +12,15 @@ import {
     NotFoundError,
     ValidationError,
 } from "../utils/errors";
+import {
+    combineBookingDateAndTime,
+    formatPrismaTimeHM,
+    MAX_RESCHEDULES_PER_BOOKING,
+    MIN_RESCHEDULE_LEAD_HOURS,
+    validateBookingSlot,
+} from "../utils/bookingSchedule";
+import { sendRescheduleRequestEmail } from "../lib/mailer";
+import { logger } from "../utils/logger";
 
 export class BookingsService {
     private snap: any;
@@ -131,6 +144,9 @@ export class BookingsService {
                 },
                 review: true,
                 payment: true,
+                rescheduleRequests: {
+                    orderBy: { createdAt: "desc" },
+                },
             },
         };
 
@@ -184,6 +200,9 @@ export class BookingsService {
                 },
                 review: true,
                 payment: true,
+                rescheduleRequests: {
+                    orderBy: { createdAt: "desc" },
+                },
             },
         });
 
@@ -266,91 +285,15 @@ export class BookingsService {
         }
 
         const duration = data.duration || 1;
-        if (duration < 1 || duration > 12) {
-            throw new ValidationError("Durasi sewa harus antara 1 hingga 12 jam.");
-        }
-
-        // 1. Boundary & Date Validation (No bookings in the past)
-        const bookingDateOnlyStr = data.bookingDate.split("T")[0];
-        const todayStr = new Date(Date.now() + 7 * 60 * 60 * 1000)
-            .toISOString()
-            .split("T")[0];
-
-        if (bookingDateOnlyStr < todayStr) {
-            throw new ValidationError("Tidak dapat memesan tanggal di masa lampau.");
-        }
-
-        const startHour = parseInt(data.startTime.split(":")[0], 10);
-        const startMinute = parseInt(data.startTime.split(":")[1] || "0", 10);
-
-        if (bookingDateOnlyStr === todayStr) {
-            const currentHourMin = new Date(Date.now() + 7 * 60 * 60 * 1000)
-                .toISOString()
-                .split("T")[1]
-                .substring(0, 5);
-            const startHourMin = `${startHour.toString().padStart(2, "0")}:${startMinute.toString().padStart(2, "0")}`;
-
-            if (startHourMin <= currentHourMin) {
-                throw new ValidationError(
-                    "Tidak dapat memesan slot waktu yang sudah terlewat untuk hari ini."
-                );
-            }
-        }
-
-        // 2. Midnight crossover check (Bookings must end on the same calendar day)
-        if (startHour + duration > 24) {
-            throw new ValidationError(
-                "Pemesanan tidak dapat melintasi tengah malam (maksimal pukul 24:00)."
-            );
-        }
-
-        // 3. Venue Operational Schedule Validation
-        const targetBookingDate = new Date(data.bookingDate);
-        const dayOfWeek = targetBookingDate.getDay();
-
-        const schedule = await prisma.venueSchedule.findFirst({
-            where: {
-                venueId: field.venueId,
-                dayOfWeek: dayOfWeek,
-            },
-        });
-
-        if (!schedule) {
-            const totalSchedules = await prisma.venueSchedule.count({
-                where: { venueId: field.venueId },
-            });
-            if (totalSchedules > 0) {
-                throw new ValidationError("Venue tutup pada hari ini.");
-            }
-        } else {
-            const openH = schedule.openTime.getUTCHours();
-            const openM = schedule.openTime.getUTCMinutes();
-            const closeH = schedule.closeTime.getUTCHours();
-            const closeM = schedule.closeTime.getUTCMinutes();
-
-            const openMinutes = openH * 60 + openM;
-            const closeMinutes = closeH * 60 + closeM;
-
-            const startMinutes = startHour * 60 + startMinute;
-            const endMinutes = startMinutes + duration * 60;
-
-            if (startMinutes < openMinutes || endMinutes > closeMinutes) {
-                const formatHM = (h: number, m: number) =>
-                    `${h.toString().padStart(2, "0")}:${m.toString().padStart(2, "0")}`;
-                throw new ValidationError(
-                    `Waktu sewa di luar jam operasional venue (${formatHM(openH, openM)} - ${formatHM(closeH, closeM)}).`
-                );
-            }
-        }
-
-        // Parse start time as UTC epoch for Postgres @db.Time(6)
-        const timePart =
-            data.startTime.length === 5
-                ? `${data.startTime}:00`
-                : data.startTime;
-        const startTime = new Date(`1970-01-01T${timePart}.000Z`);
-        const endTime = new Date(
-            startTime.getTime() + duration * 60 * 60 * 1000
+        const {
+            bookingDate: targetBookingDate,
+            startTime,
+            endTime,
+        } = await validateBookingSlot(
+            field.venueId,
+            data.bookingDate,
+            data.startTime,
+            duration
         );
 
         const totalPrice = field.pricePerHour * duration;
@@ -364,7 +307,7 @@ export class BookingsService {
                     const overlappingBooking = await tx.booking.findFirst({
                         where: {
                             fieldId: data.fieldId,
-                            bookingDate: new Date(data.bookingDate),
+                            bookingDate: targetBookingDate,
                             status: { in: ["CONFIRMED", "PENDING"] },
                             startTime: { lt: endTime },
                             endTime: { gt: startTime },
@@ -381,7 +324,7 @@ export class BookingsService {
                         data: {
                             userId: user.id,
                             fieldId: data.fieldId,
-                            bookingDate: new Date(data.bookingDate),
+                            bookingDate: targetBookingDate,
                             startTime: startTime,
                             endTime: endTime,
                             totalPrice: totalPrice,
@@ -531,5 +474,226 @@ export class BookingsService {
         }
 
         return this.updateStatus(bookingId, "CANCELLED", "FAILED");
+    }
+
+    public async requestReschedule(
+        bookingId: string,
+        data: RescheduleBooking,
+        user: User
+    ) {
+        if (user.role !== "USER") {
+            throw new ForbiddenError(
+                "Pengajuan perubahan jadwal hanya dapat dilakukan oleh pengguna."
+            );
+        }
+
+        const booking = await prisma.booking.findUnique({
+            where: { id: bookingId },
+            include: {
+                field: {
+                    include: {
+                        venue: {
+                            include: {
+                                renter: {
+                                    select: {
+                                        id: true,
+                                        fullName: true,
+                                        email: true,
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+                user: {
+                    select: {
+                        id: true,
+                        fullName: true,
+                        email: true,
+                    },
+                },
+                payment: true,
+                rescheduleRequests: {
+                    where: { status: "PENDING" },
+                },
+            },
+        });
+
+        if (!booking) {
+            throw new NotFoundError("Pemesanan tidak ditemukan.");
+        }
+
+        if (booking.userId !== user.id) {
+            throw new ForbiddenError(
+                "Anda tidak memiliki akses untuk mengubah jadwal pemesanan ini."
+            );
+        }
+
+        if (
+            booking.status !== "CONFIRMED" ||
+            booking.payment?.status !== "PAID"
+        ) {
+            throw new ValidationError(
+                "Hanya pemesanan yang sudah terkonfirmasi dan lunas yang dapat diubah jadwalnya."
+            );
+        }
+
+        if (booking.checkedInAt) {
+            throw new ValidationError(
+                "Tiket yang sudah check-in tidak dapat diubah jadwalnya."
+            );
+        }
+
+        if (
+            booking.field.isClosed ||
+            booking.field.status !== "APPROVED" ||
+            booking.field.venue.status !== "APPROVED"
+        ) {
+            throw new ValidationError(
+                "Lapangan atau tempat olahraga saat ini sedang tidak tersedia."
+            );
+        }
+
+        if (booking.rescheduleCount >= MAX_RESCHEDULES_PER_BOOKING) {
+            throw new ValidationError(
+                `Batas maksimal perubahan jadwal (${MAX_RESCHEDULES_PER_BOOKING} kali) untuk pemesanan ini telah tercapai.`
+            );
+        }
+
+        if (booking.rescheduleRequests.length > 0) {
+            throw new ConflictError(
+                "Masih ada pengajuan perubahan jadwal yang menunggu persetujuan Mitra."
+            );
+        }
+
+        const oldStartDateTime = combineBookingDateAndTime(
+            booking.bookingDate,
+            booking.startTime
+        );
+        const minLeadMs = MIN_RESCHEDULE_LEAD_HOURS * 60 * 60 * 1000;
+        if (oldStartDateTime.getTime() - Date.now() < minLeadMs) {
+            throw new ValidationError(
+                `Perubahan jadwal hanya dapat diajukan paling lambat ${MIN_RESCHEDULE_LEAD_HOURS} jam sebelum waktu bermain.`
+            );
+        }
+
+        const durationHours = Math.round(
+            (booking.endTime.getTime() - booking.startTime.getTime()) /
+                (60 * 60 * 1000)
+        );
+
+        const {
+            bookingDate: newBookingDate,
+            startTime: newStartTime,
+            endTime: newEndTime,
+        } = await validateBookingSlot(
+            booking.field.venueId,
+            data.bookingDate,
+            data.startTime,
+            durationHours
+        );
+
+        const oldDateStr = booking.bookingDate.toISOString().split("T")[0];
+        const newDateStr = newBookingDate.toISOString().split("T")[0];
+
+        if (
+            oldDateStr === newDateStr &&
+            booking.startTime.getTime() === newStartTime.getTime()
+        ) {
+            throw new ValidationError(
+                "Jadwal baru harus berbeda dengan jadwal saat ini."
+            );
+        }
+
+        const overlappingBooking = await prisma.booking.findFirst({
+            where: {
+                id: { not: bookingId },
+                fieldId: booking.fieldId,
+                bookingDate: newBookingDate,
+                status: { in: ["CONFIRMED", "PENDING"] },
+                startTime: { lt: newEndTime },
+                endTime: { gt: newStartTime },
+            },
+        });
+
+        if (overlappingBooking) {
+            throw new ConflictError(
+                "Slot waktu yang dipilih sudah dipesan oleh pengguna lain."
+            );
+        }
+
+        const request = await prisma.rescheduleRequest.create({
+            data: {
+                bookingId: booking.id,
+                requestedById: user.id,
+                oldBookingDate: booking.bookingDate,
+                oldStartTime: booking.startTime,
+                oldEndTime: booking.endTime,
+                newBookingDate,
+                newStartTime,
+                newEndTime,
+                reason: data.reason?.trim() || null,
+                status: "PENDING",
+            },
+        });
+
+        const renter = booking.field.venue.renter;
+        if (renter?.email) {
+            try {
+                await sendRescheduleRequestEmail({
+                    to: renter.email,
+                    recipientName: renter.fullName,
+                    customerName: booking.user.fullName,
+                    venueName: booking.field.venue.name,
+                    fieldName: booking.field.name,
+                    bookingId: booking.id,
+                    oldDate: oldDateStr,
+                    oldTime: `${formatPrismaTimeHM(booking.startTime)} - ${formatPrismaTimeHM(booking.endTime)}`,
+                    newDate: newDateStr,
+                    newTime: `${formatPrismaTimeHM(newStartTime)} - ${formatPrismaTimeHM(newEndTime)}`,
+                    reason: request.reason,
+                });
+            } catch (err) {
+                logger.warn(
+                    `[Reschedule] Failed to send request email to renter ${renter.email}: ${err}`
+                );
+            }
+        }
+
+        return request;
+    }
+
+    public async cancelRescheduleRequest(
+        bookingId: string,
+        requestId: string,
+        user: User
+    ) {
+        const request = await prisma.rescheduleRequest.findFirst({
+            where: { id: requestId, bookingId },
+            include: { booking: true },
+        });
+
+        if (!request) {
+            throw new NotFoundError(
+                "Pengajuan perubahan jadwal tidak ditemukan."
+            );
+        }
+
+        if (request.booking.userId !== user.id) {
+            throw new ForbiddenError(
+                "Anda tidak memiliki akses untuk membatalkan pengajuan ini."
+            );
+        }
+
+        if (request.status !== "PENDING") {
+            throw new ValidationError(
+                "Hanya pengajuan yang berstatus menunggu yang dapat dibatalkan."
+            );
+        }
+
+        return prisma.rescheduleRequest.update({
+            where: { id: requestId },
+            data: { status: "CANCELLED" },
+        });
     }
 }

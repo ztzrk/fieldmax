@@ -13,12 +13,21 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { useGetBookingById } from "@/hooks/useBookings";
 import { formatDate, formatPrice, formatTime } from "@/lib/utils";
-import { AlertCircle, Calendar, Clock, MapPin, ArrowLeft } from "lucide-react";
+import {
+    AlertCircle,
+    ArrowLeft,
+    ArrowRight,
+    Calendar,
+    CalendarClock,
+    Clock,
+    MapPin,
+} from "lucide-react";
 import Link from "next/link";
 import { use } from "react";
 import {
     BOOKING_STATUS_META,
     PAYMENT_STATUS_META,
+    RESCHEDULE_STATUS_META,
     StatusBadge,
 } from "@/components/shared/StatusBadge";
 
@@ -246,6 +255,73 @@ export default function AdminBookingDetailPage({
                     </div>
                 </CardContent>
             </Card>
+
+            {booking.rescheduleRequests &&
+                booking.rescheduleRequests.length > 0 && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="text-base font-semibold flex items-center gap-2">
+                                <CalendarClock className="h-4 w-4 text-primary" />
+                                Riwayat Perubahan Jadwal
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-3">
+                            {booking.rescheduleRequests.map((req: any) => {
+                                const meta = RESCHEDULE_STATUS_META[
+                                    req.status
+                                ] ?? {
+                                    label: req.status,
+                                    tone: "neutral" as const,
+                                };
+                                return (
+                                    <div
+                                        key={req.id}
+                                        className="rounded-lg border p-3 text-sm space-y-1.5"
+                                    >
+                                        <div className="flex items-center justify-between gap-2">
+                                            <StatusBadge
+                                                label={meta.label}
+                                                tone={meta.tone}
+                                                dot
+                                            />
+                                            <span className="text-xs text-muted-foreground">
+                                                {formatDate(req.createdAt)}
+                                            </span>
+                                        </div>
+                                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                                            <span className="text-muted-foreground">
+                                                {formatDate(req.oldBookingDate)}{" "}
+                                                ({formatTime(req.oldStartTime)}
+                                                –{formatTime(req.oldEndTime)})
+                                            </span>
+                                            <ArrowRight className="h-3.5 w-3.5 text-primary shrink-0" />
+                                            <span className="font-semibold">
+                                                {formatDate(req.newBookingDate)}{" "}
+                                                ({formatTime(req.newStartTime)}
+                                                –{formatTime(req.newEndTime)})
+                                            </span>
+                                        </div>
+                                        {req.reason && (
+                                            <p className="text-xs text-muted-foreground">
+                                                <strong>Alasan:</strong>{" "}
+                                                {req.reason}
+                                            </p>
+                                        )}
+                                        {req.status === "REJECTED" &&
+                                            req.rejectionReason && (
+                                                <p className="text-xs text-destructive">
+                                                    <strong>
+                                                        Alasan Penolakan:
+                                                    </strong>{" "}
+                                                    {req.rejectionReason}
+                                                </p>
+                                            )}
+                                    </div>
+                                );
+                            })}
+                        </CardContent>
+                    </Card>
+                )}
         </div>
     );
 }

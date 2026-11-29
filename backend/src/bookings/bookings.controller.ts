@@ -1,6 +1,10 @@
 import { NextFunction, Request, Response } from "express";
 import { BookingsService } from "./bookings.service";
-import { BookingQuerySchema, CreateBooking } from "../schemas/bookings.schema";
+import {
+    BookingQuerySchema,
+    CreateBooking,
+    RescheduleBooking,
+} from "../schemas/bookings.schema";
 import { asyncHandler } from "../utils/asyncHandler";
 import { sendSuccess } from "../utils/response";
 
@@ -39,4 +43,38 @@ export class BookingsController {
         const data = await this.service.cancelBooking(bookingId, req.user!);
         sendSuccess(res, data, "Booking canceled.");
     });
+
+    public requestReschedule = asyncHandler(
+        async (req: Request, res: Response) => {
+            const { bookingId } = req.params;
+            const body: RescheduleBooking = req.body;
+            const data = await this.service.requestReschedule(
+                bookingId,
+                body,
+                req.user!
+            );
+            sendSuccess(
+                res,
+                data,
+                "Pengajuan perubahan jadwal berhasil dikirim.",
+                201
+            );
+        }
+    );
+
+    public cancelRescheduleRequest = asyncHandler(
+        async (req: Request, res: Response) => {
+            const { bookingId, requestId } = req.params;
+            const data = await this.service.cancelRescheduleRequest(
+                bookingId,
+                requestId,
+                req.user!
+            );
+            sendSuccess(
+                res,
+                data,
+                "Pengajuan perubahan jadwal berhasil dibatalkan."
+            );
+        }
+    );
 }
