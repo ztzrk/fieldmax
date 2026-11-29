@@ -386,7 +386,7 @@ export const columns: ColumnDef<BookingResponseSchema>[] = [
                 label: status || "-",
                 tone: "neutral" as const,
             };
-            return <StatusBadge label={meta.label} tone={meta.tone} />;
+            return <StatusBadge label={meta.label} tone={meta.tone} dot />;
         },
     },
     {
@@ -400,13 +400,16 @@ export const columns: ColumnDef<BookingResponseSchema>[] = [
                     <StatusBadge
                         label={`Hadir (${formatted})`}
                         tone="success"
+                        dot
                     />
                 );
             }
             if (status === "NO_SHOW") {
-                return <StatusBadge label="Tidak Hadir" tone="destructive" />;
+                return (
+                    <StatusBadge label="Tidak Hadir" tone="destructive" dot />
+                );
             }
-            return <StatusBadge label="Belum Hadir" tone="neutral" />;
+            return <StatusBadge label="Belum Hadir" tone="neutral" dot />;
         },
     },
     {
@@ -424,7 +427,7 @@ export const columns: ColumnDef<BookingResponseSchema>[] = [
                       tone: "neutral" as const,
                   }
                 : { label: "Belum Ada", tone: "neutral" as const };
-            return <StatusBadge label={meta.label} tone={meta.tone} />;
+            return <StatusBadge label={meta.label} tone={meta.tone} dot />;
         },
     },
     {
@@ -444,6 +447,7 @@ export const columns: ColumnDef<BookingResponseSchema>[] = [
     {
         id: "actions",
         header: () => <div className="text-center">Aksi</div>,
+        enableHiding: false,
         cell: ({ row }) => (
             <div className="flex justify-center">
                 <ActionsCell booking={row.original} />

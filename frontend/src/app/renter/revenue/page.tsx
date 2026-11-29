@@ -5,19 +5,28 @@ import Link from "next/link";
 import { format } from "date-fns";
 import type { PaginationState } from "@tanstack/react-table";
 import {
-    ArrowUpRight,
     Building2,
     CalendarRange,
     Clock,
     Download,
+    ExternalLink,
     Info,
+    MoreHorizontal,
     Receipt,
     RefreshCw,
+    Settings2,
     Star,
     TrendingUp,
     Trophy,
     Wallet,
 } from "lucide-react";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { DashboardKpiCard } from "@/components/dashboard/DashboardKpiCard";
 import {
     type ActiveFilterChip,
@@ -91,6 +100,44 @@ function sanitizeCsvCell(value: string | number): string {
     const raw = String(value ?? "");
     const safe = /^[=+\-@]/.test(raw) ? `'${raw}` : raw;
     return `"${safe.replace(/"/g, '""')}"`;
+}
+
+function RevenueRowActions({
+    manageHref,
+    manageLabel,
+    publicHref,
+}: {
+    manageHref: string;
+    manageLabel: string;
+    publicHref: string;
+}) {
+    return (
+        <div className="flex justify-center">
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" className="h-8 w-8 p-0">
+                        <span className="sr-only">Buka menu aksi</span>
+                        <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>Aksi</DropdownMenuLabel>
+                    <DropdownMenuItem asChild>
+                        <Link href={manageHref}>
+                            <Settings2 className="mr-2 h-4 w-4" />
+                            {manageLabel}
+                        </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                        <Link href={publicHref}>
+                            <ExternalLink className="mr-2 h-4 w-4" />
+                            Lihat Halaman Publik
+                        </Link>
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </div>
+    );
 }
 
 /**
@@ -572,8 +619,8 @@ export default function RevenuePage() {
                                 Buku Besar Transaksi
                             </CardTitle>
                             <CardDescription className="text-xs">
-                                Klik kode referensi atau ikon mata pada baris
-                                transaksi untuk melihat rincian lengkap.
+                                Klik kode referensi atau buka menu aksi pada
+                                baris transaksi untuk melihat rincian lengkap.
                             </CardDescription>
                         </CardHeader>
                         <CardContent className="pt-4">
@@ -665,8 +712,9 @@ export default function RevenuePage() {
                                 Evaluasi & Optimasi Lapangan
                             </CardTitle>
                             <CardDescription className="text-xs">
-                                Klik tombol Kelola untuk mengatur tarif, foto,
-                                atau status buka-tutup unit lapangan.
+                                Gunakan menu aksi untuk mengatur tarif, foto,
+                                status buka-tutup, atau membuka halaman publik
+                                lapangan.
                             </CardDescription>
                         </CardHeader>
                         <CardContent className="pt-4">
@@ -682,7 +730,7 @@ export default function RevenuePage() {
                                             <TableHead className="text-right">
                                                 Total Pendapatan
                                             </TableHead>
-                                            <TableHead className="text-right">
+                                            <TableHead className="text-center">
                                                 Aksi
                                             </TableHead>
                                         </TableRow>
@@ -739,20 +787,12 @@ export default function RevenuePage() {
                                                         field.totalRevenue
                                                     )}
                                                 </TableCell>
-                                                <TableCell className="text-right">
-                                                    <Button
-                                                        variant="outline"
-                                                        size="sm"
-                                                        asChild
-                                                        className="h-8 gap-1 text-xs"
-                                                    >
-                                                        <Link
-                                                            href={`/renter/fields/${field.fieldId}?fromVenue=${field.venueId}`}
-                                                        >
-                                                            Kelola
-                                                            <ArrowUpRight className="h-3.5 w-3.5" />
-                                                        </Link>
-                                                    </Button>
+                                                <TableCell>
+                                                    <RevenueRowActions
+                                                        manageHref={`/renter/fields/${field.fieldId}?fromVenue=${field.venueId}`}
+                                                        manageLabel="Kelola Lapangan"
+                                                        publicHref={`/fields/${field.fieldId}`}
+                                                    />
                                                 </TableCell>
                                             </TableRow>
                                         ))}
@@ -807,7 +847,7 @@ export default function RevenuePage() {
                                             <TableHead className="text-right">
                                                 Total Pendapatan
                                             </TableHead>
-                                            <TableHead className="text-right">
+                                            <TableHead className="text-center">
                                                 Aksi
                                             </TableHead>
                                         </TableRow>
@@ -832,20 +872,12 @@ export default function RevenuePage() {
                                                         venue.totalRevenue
                                                     )}
                                                 </TableCell>
-                                                <TableCell className="text-right">
-                                                    <Button
-                                                        variant="outline"
-                                                        size="sm"
-                                                        asChild
-                                                        className="h-8 gap-1 text-xs"
-                                                    >
-                                                        <Link
-                                                            href={`/renter/venues/${venue.venueId}`}
-                                                        >
-                                                            Kelola
-                                                            <ArrowUpRight className="h-3.5 w-3.5" />
-                                                        </Link>
-                                                    </Button>
+                                                <TableCell>
+                                                    <RevenueRowActions
+                                                        manageHref={`/renter/venues/${venue.venueId}`}
+                                                        manageLabel="Kelola Tempat Olahraga"
+                                                        publicHref={`/venues/${venue.venueId}`}
+                                                    />
                                                 </TableCell>
                                             </TableRow>
                                         ))}

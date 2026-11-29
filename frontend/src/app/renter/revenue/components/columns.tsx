@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
-import { CheckCircle2, Eye } from "lucide-react";
+import {
+    ArrowUpRight,
+    CheckCircle2,
+    Copy,
+    Eye,
+    MoreHorizontal,
+} from "lucide-react";
+import { toast } from "sonner";
 import { SortableHeader } from "@/components/shared/DataTable";
 import {
     BOOKING_STATUS_META,
@@ -10,8 +17,60 @@ import {
     StatusBadge,
 } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { RevenueTransaction } from "@/services/renter.service";
 import { formatCurrency, formatDate, formatTime } from "@/lib/utils";
+
+function RevenueActionsCell({
+    transaction,
+    onInspect,
+}: {
+    transaction: RevenueTransaction;
+    onInspect: (transaction: RevenueTransaction) => void;
+}) {
+    const handleCopyId = () => {
+        navigator.clipboard.writeText(transaction.id);
+        toast.success("ID transaksi berhasil disalin");
+    };
+
+    return (
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <Button variant="ghost" className="h-8 w-8 p-0">
+                    <span className="sr-only">Buka menu aksi</span>
+                    <MoreHorizontal className="h-4 w-4" />
+                </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Aksi</DropdownMenuLabel>
+                <DropdownMenuItem onClick={() => onInspect(transaction)}>
+                    <Eye className="mr-2 h-4 w-4" />
+                    Lihat Rincian
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                    <Link
+                        href={`/renter/fields/${transaction.field.id}?fromVenue=${transaction.field.venue.id}`}
+                    >
+                        <ArrowUpRight className="mr-2 h-4 w-4" />
+                        Kelola Lapangan
+                    </Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onClick={handleCopyId}>
+                    <Copy className="mr-2 h-4 w-4" />
+                    Salin ID Transaksi
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+    );
+}
 
 /**
  * Builds DataTable columns for the renter financial transaction ledger.
@@ -152,19 +211,14 @@ export function getRevenueTransactionColumns(
         },
         {
             id: "actions",
-            header: "",
+            header: () => <div className="text-center">Aksi</div>,
+            enableHiding: false,
             cell: ({ row }) => (
-                <div className="flex justify-end">
-                    <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:text-primary"
-                        onClick={() => onInspect(row.original)}
-                        aria-label={`Lihat rincian transaksi ${row.original.id.slice(0, 8)}`}
-                    >
-                        <Eye className="h-4 w-4" />
-                    </Button>
+                <div className="flex justify-center">
+                    <RevenueActionsCell
+                        transaction={row.original}
+                        onInspect={onInspect}
+                    />
                 </div>
             ),
         },
