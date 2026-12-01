@@ -144,10 +144,12 @@ opencode.json
 *.iso
 
 # ------------------------------------------------------------------------------
-# 8. Academic Thesis Vault & Documentation (Obsidian)
+# 8. Academic Thesis Workspace & Documentation
 # ------------------------------------------------------------------------------
 # Keep the Git repository pure software code (Frontend, Backend, Packages, Wireframes).
-# All thesis writing, chapters, notes, diagrams, and reference libraries are ignored.
+# All thesis writing, presentations, archives, diagrams, and reference libraries are ignored.
+thesis/
+**/thesis/
 obsidian/
 **/obsidian/
 .obsidian/

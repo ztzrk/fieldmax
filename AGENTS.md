@@ -65,7 +65,12 @@ fieldmax/
 ├── packages/shared/src/   # @fieldmax/shared — shared Zod schemas & types
 ├── diagram/               # Custom draw.io MCP server
 │   └── src/               # index.js, shared.js, worker.js
-├── obsidian/Fieldmax/     # Academic thesis vault (BAB I-IV)
+├── thesis/                # Academic thesis (.docx, .pptx) & supporting assets
+│   ├── images/            # Canonical research figures & screenshots
+│   ├── figma/             # UI design mockups
+│   ├── references/        # Academic journal & book PDFs + Unhas 2023 guidelines
+│   ├── data/              # Questionnaire CSV datasets & form schema
+│   └── _archive/          # Historical drafts, HTML exports & archived scripts
 ├── shared/                # Mermaid & shape search reference files
 ├── opencode.json          # MCP configuration
 ├── pnpm-workspace.yaml
@@ -142,13 +147,11 @@ Configured in `opencode.json`. Available toolkits for agent use:
 | `context7` | Library/framework docs | `@upstash/context7-mcp` |
 | `github` | GitHub API | PAT configured |
 | `codebase-memory-mcp` | Persistent codebase memory | Local exe |
-| `obsidian` | Thesis vault read/write | `obsidian/Fieldmax` |
 | `drawio` | Standard draw.io diagrams | `@drawio/mcp` |
 | `drawio-app` | **Custom** draw.io MCP | `diagram/src/index.js --stdio` — Mermaid, ELK layout, shape search |
 | `tavily-remote-mcp` | Web search | Tavily API |
 | `memory` | Knowledge graph memory | `@modelcontextprotocol/server-memory` |
 | `filesystem` | Filesystem access | `@modelcontextprotocol/server-filesystem` |
-| `docx-mcp` | Word (.docx) document editing & inspection | `docx-mcp-server` (uvx / SecurityRonin) |
 | `wordcraft` | WordCraft `.docx`/`.pdf` document editing & rendering | `C:/Program Files/ArtCraft/WordCraft/wordcraft-cli.exe mcp` (scoped to repo) |
 | `deckcraft` | DeckCraft `.deckcraft`/`.pptx` slide editing & rendering | `C:/Program Files/ArtCraft/DeckCraft/deckcraft-cli.exe mcp` (scoped to repo) |
 
@@ -163,7 +166,8 @@ Configured in `opencode.json`. Available toolkits for agent use:
 ### When to Use Each
 
 - **Draw diagrams**: `drawio` or `drawio-app` → `.drawio` and `.png` exports
-- **Thesis work**: `obsidian` → read/write the vault
+- **Thesis `.docx` edits**: `wordcraft` → `open_document` → `inspect_document` → `batch`/`execute` → selective `render_page` → `save_document`
+- **Presentation `.pptx` edits**: `deckcraft` → `open_presentation` → `inspect_slide` → `batch`/`run_command` → selective `render_slide` → `save_presentation`
 - **Web research**: `tavily-remote-mcp`
 - **Framework docs**: `context7`
 - **Persist findings**: `memory` (knowledge graph across sessions)
@@ -235,28 +239,37 @@ See `diagram/CLAUDE.md` for full architecture.
 
 ---
 
-## 📝 Obsidian Vault (`obsidian/Fieldmax/`)
+## 📝 Thesis & Presentation Workspace (`thesis/`)
 
-Academic thesis in Bahasa Indonesia:
-- `01-05`: Title, abstract, ToC, figures, tables
-- `06-09`: BAB I-IV (Pendahuluan, Metode, Hasil dan Pembahasan, Kesimpulan)
-- `10-11`: References, appendices
+Academic thesis and presentation files (in Bahasa Indonesia) live directly in `thesis/` (gitignored):
+- `H071211021_Aflah Alifu Na_Draf (30-11-2026).docx`: Active single-source-of-truth thesis document
+- `Presentasi_Seminar_Hasil_FieldMax.pptx`: Active presentation deck
 - `images/`: Canonical research figures & screenshots (`.drawio` + `.svg` + `.png`)
 - `figma/`: UI design mockups
-- `references/`: Academic journal & book PDFs + Unhas 2023 guideline PDF
+- `references/`: Academic journal & book PDFs, Unhas 2023 guideline, literature & survey notes
 - `data/`: Questionnaire CSV datasets & form schema
-- `exports/`: Generated `.docx`, `.pptx`, `.html`, and slide exports
-- `Proposal Skripsi - BAB I dan BAB II (Audited).md` & `Skripsi Lengkap - BAB I s.d. BAB IV (Audited).md`: Unified audited thesis documents
-- `scripts/convert_proposal_to_docx.py`: Python conversion script to Word DOCX (`scripts/` also holds `generate_seminar_hasil_ppt.py`, `generate_erd.py`, and `scripts/survey/`).
+- `_archive/`: Historical `.docx`/`.pptx`/`.html` drafts, `slide_exports/`, and archived `scripts/`
 
-Use the `obsidian` MCP server to read/write vault files.
+### Efficient DOCX & PPTX Editing Workflow
+
+- **DOCX (`wordcraft` MCP)**:
+  1. `open_document` on the active `.docx` file inside the workspace.
+  2. `inspect_document` / `get_text` to locate target blocks and styles.
+  3. Group edits into `batch` (multiple commands in a single tool call) instead of one-by-one `execute` calls.
+  4. Verify affected pages visually with `render_page` before calling `save_document`.
+- **PPTX (`deckcraft` MCP)**:
+  1. `open_presentation` on the active `.pptx` file inside the workspace.
+  2. `inspect_slide` to inspect shape IDs, bounding boxes `[x,y,w,h]`, and text.
+  3. Group text/shape/style updates via `batch` (or `set_text` / `run_command`), then verify modified slides with `render_slide` (or `export` with `slides: [...]`).
+  4. Save with `save_presentation`.
+- Supporting utility scripts remain in `scripts/` (`generate_erd.py` and `scripts/survey/`).
 
 ---
 
 ## 🎓 Pedoman Penulisan Tugas Akhir Mahasiswa Universitas Hasanuddin (2023)
 *Sumber: Lampiran Keputusan Rektor Universitas Hasanuddin No: 10438/UN4.1/KEP/2023*
 
-When writing, auditing, formatting, or converting academic thesis files (*skripsi/proposal*) in `obsidian/Fieldmax/`, AI agents MUST ALWAYS adhere to these official Unhas rules:
+When writing, auditing, or formatting academic thesis files (*skripsi/proposal*) in `thesis/`, AI agents MUST ALWAYS adhere to these official Unhas rules:
 
 ### 1. Struktur & Sistematika Penulisan
 - **Tanpa Bab Tinjauan Pustaka Terpisah**: Tidak ada bab Tinjauan Pustaka tersendiri. Landasan teori dan kajian literatur dielaborasi langsung ke dalam **BAB I (Pendahuluan)** pada subbab `1.1 Latar Belakang` dan `1.6 Landasan Teori`.

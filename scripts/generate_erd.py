@@ -2,7 +2,7 @@ import math
 import os
 
 # Define output path
-output_path = r"c:\Users\Ztzrk\Documents\fieldmax\obsidian\Fieldmax\images\gambar-erd-fieldmax.drawio"
+output_path = r"c:\Users\Ztzrk\Documents\fieldmax\thesis\images\gambar-erd-fieldmax.drawio"
 
 # XML generator functions
 def make_vertex(id_str, value, x, y, w, h, style):
