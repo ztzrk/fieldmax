@@ -16,6 +16,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ImagePlaceholder } from "@/components/shared/ImagePlaceholder";
 
 interface HeroSectionProps {
     sportTypes?: { id: string; name: string }[];
@@ -50,6 +51,16 @@ export function HeroSection({
 }: HeroSectionProps) {
     const router = useRouter();
     const [selectedSport, setSelectedSport] = useState<string>("ALL");
+    const [failedUrls, setFailedUrls] = useState<Set<string>>(new Set());
+
+    const markUrlFailed = (url: string) => {
+        setFailedUrls((prev) => {
+            if (prev.has(url)) return prev;
+            const next = new Set(prev);
+            next.add(url);
+            return next;
+        });
+    };
 
     const triggerSearch = () => {
         const params = new URLSearchParams();
@@ -316,69 +327,83 @@ export function HeroSection({
                             </div>
                         ) : showcaseFields.length > 0 ? (
                             <div className="grid grid-cols-2 gap-3">
-                                {showcaseFields.map((field, idx) => (
-                                    <Link
-                                        key={field.id}
-                                        href={`/fields/${field.id}`}
-                                        className={`group relative overflow-hidden rounded-2xl border border-border bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                                            idx === 0
-                                                ? "col-span-2 h-56"
-                                                : "h-44"
-                                        }`}
-                                    >
-                                        {field.photos?.[0]?.url ? (
-                                            <Image
-                                                src={field.photos[0].url}
-                                                alt={field.name}
-                                                fill
-                                                priority={idx === 0}
-                                                sizes="(max-width: 1280px) 40vw, 520px"
-                                                className="object-cover transition-transform duration-500 group-hover:scale-105"
-                                            />
-                                        ) : (
-                                            <div className="flex h-full w-full items-center justify-center bg-muted">
-                                                <Trophy className="h-10 w-10 text-muted-foreground/30" />
+                                {showcaseFields.map((field, idx) => {
+                                    const activePhoto = field.photos?.find(
+                                        (p) => !failedUrls.has(p.url)
+                                    );
+                                    return (
+                                        <Link
+                                            key={field.id}
+                                            href={`/fields/${field.id}`}
+                                            className={`group relative overflow-hidden rounded-2xl border border-border bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                                                idx === 0
+                                                    ? "col-span-2 h-56"
+                                                    : "h-44"
+                                            }`}
+                                        >
+                                            {activePhoto?.url ? (
+                                                <Image
+                                                    src={activePhoto.url}
+                                                    alt={field.name}
+                                                    fill
+                                                    priority={idx === 0}
+                                                    sizes="(max-width: 1280px) 40vw, 520px"
+                                                    className="object-cover transition-transform duration-500 group-hover:scale-105"
+                                                    onError={() =>
+                                                        markUrlFailed(
+                                                            activePhoto.url
+                                                        )
+                                                    }
+                                                />
+                                            ) : (
+                                                <ImagePlaceholder
+                                                    variant="pattern"
+                                                    icon={
+                                                        <Trophy className="h-5 w-5 text-muted-foreground/70" />
+                                                    }
+                                                    className="pb-12"
+                                                />
+                                            )}
+
+                                            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
+
+                                            <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                                                <span className="rounded-full bg-black/55 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
+                                                    {field.sportType.name}
+                                                </span>
+                                                {field.rating !== undefined &&
+                                                    field.rating > 0 && (
+                                                        <span className="inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm tabular-nums">
+                                                            <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
+                                                            {field.rating.toFixed(
+                                                                1
+                                                            )}
+                                                        </span>
+                                                    )}
                                             </div>
-                                        )}
 
-                                        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent" />
-
-                                        <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
-                                            <span className="rounded-full bg-black/55 px-2.5 py-0.5 text-[11px] font-medium text-white backdrop-blur-sm">
-                                                {field.sportType.name}
-                                            </span>
-                                            {field.rating !== undefined &&
-                                                field.rating > 0 && (
-                                                    <span className="inline-flex items-center gap-1 rounded-full bg-black/55 px-2 py-0.5 text-[11px] font-semibold text-white backdrop-blur-sm tabular-nums">
-                                                        <Star className="h-3 w-3 fill-yellow-400 text-yellow-400" />
-                                                        {field.rating.toFixed(
-                                                            1
+                                            <div className="absolute inset-x-0 bottom-0 p-3.5 text-white">
+                                                <p className="font-semibold text-sm leading-snug line-clamp-1 group-hover:text-amber-300 transition-colors">
+                                                    {field.name}
+                                                </p>
+                                                <div className="mt-1 flex items-center justify-between gap-2 text-xs text-white/80">
+                                                    <span className="inline-flex items-center gap-1 truncate">
+                                                        <MapPin className="h-3 w-3 shrink-0" />
+                                                        <span className="truncate">
+                                                            {field.venue?.name}
+                                                        </span>
+                                                    </span>
+                                                    <span className="shrink-0 font-semibold text-white tabular-nums">
+                                                        Mulai{" "}
+                                                        {formatPrice(
+                                                            field.pricePerHour
                                                         )}
                                                     </span>
-                                                )}
-                                        </div>
-
-                                        <div className="absolute inset-x-0 bottom-0 p-3.5 text-white">
-                                            <p className="font-semibold text-sm leading-snug line-clamp-1 group-hover:text-amber-300 transition-colors">
-                                                {field.name}
-                                            </p>
-                                            <div className="mt-1 flex items-center justify-between gap-2 text-xs text-white/80">
-                                                <span className="inline-flex items-center gap-1 truncate">
-                                                    <MapPin className="h-3 w-3 shrink-0" />
-                                                    <span className="truncate">
-                                                        {field.venue?.name}
-                                                    </span>
-                                                </span>
-                                                <span className="shrink-0 font-semibold text-white tabular-nums">
-                                                    Mulai{" "}
-                                                    {formatPrice(
-                                                        field.pricePerHour
-                                                    )}
-                                                </span>
+                                                </div>
                                             </div>
-                                        </div>
-                                    </Link>
-                                ))}
+                                        </Link>
+                                    );
+                                })}
                             </div>
                         ) : null}
                     </div>

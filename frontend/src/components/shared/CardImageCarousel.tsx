@@ -83,7 +83,15 @@ export function CardImageCarousel({
                     onError={() => markFailed(safeIndex)}
                 />
             ) : (
-                <ImagePlaceholder variant="pattern" icon={placeholderIcon} />
+                <ImagePlaceholder
+                    variant="pattern"
+                    icon={placeholderIcon}
+                    text={
+                        total > 0 && failedIndexes.has(safeIndex)
+                            ? "Foto tidak dapat dimuat"
+                            : "Foto belum tersedia"
+                    }
+                />
             )}
 
             <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/45 via-black/15 to-transparent" />

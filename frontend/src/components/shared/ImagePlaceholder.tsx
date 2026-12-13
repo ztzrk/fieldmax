@@ -11,13 +11,9 @@ interface ImagePlaceholderProps extends React.HTMLAttributes<HTMLDivElement> {
 /**
  * ImagePlaceholder Component
  *
- * A reusable placeholder component for when images are missing or loading.
- * Supports different visual variants to make UI "more interesting".
- *
- * Variants:
- * - simple: Solid/muted background with icon.
- * - pattern: Dot pattern background.
- * - gradient: Subtle animated gradient.
+ * Refined placeholder surface rendered when images are absent or fail to load.
+ * Uses DESIGN.md semantic surface tokens so fallback cards remain cohesive in
+ * both light and dark modes.
  */
 export function ImagePlaceholder({
     className,
@@ -28,33 +24,34 @@ export function ImagePlaceholder({
     ...props
 }: ImagePlaceholderProps) {
     const Icon = icon || (
-        <ImageIcon className="h-8 w-8 text-muted-foreground/50" />
+        <ImageIcon className="h-5 w-5 text-muted-foreground/75" />
     );
 
     return (
         <div
             className={cn(
-                "flex flex-col items-center justify-center w-full h-full overflow-hidden relative",
+                "flex flex-col items-center justify-center w-full h-full overflow-hidden relative select-none",
                 {
-                    "bg-muted": variant === "simple",
-                    "bg-muted/30 bg-[radial-gradient(#e5e7eb_1px,transparent_1px)] dark:bg-[radial-gradient(#1f2937_1px,transparent_1px)] [background-size:16px_16px]":
+                    "bg-muted/70": variant === "simple",
+                    "bg-muted/55 bg-[radial-gradient(color-mix(in_oklch,var(--border)_75%,transparent)_1px,transparent_1px)] [background-size:16px_16px]":
                         variant === "pattern",
-                    "bg-gradient-to-br from-muted via-muted/50 to-muted animate-pulse":
+                    "bg-gradient-to-br from-muted via-muted/60 to-muted/80":
                         variant === "gradient",
                 },
                 className
             )}
             {...props}
         >
-            {/* Optional decorative blurred orb for visual interest in 'pattern' mode */}
             {variant === "pattern" && (
-                <div className="absolute inset-0 bg-gradient-to-tr from-primary/5 via-transparent to-transparent pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-tr from-primary/[0.06] via-transparent to-transparent pointer-events-none" />
             )}
 
-            <div className="z-10 flex flex-col items-center gap-2 p-4 text-center">
-                {Icon}
+            <div className="z-10 flex flex-col items-center gap-2 px-4 py-3 text-center">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-border/70 bg-background/85 text-muted-foreground shadow-2xs backdrop-blur-xs">
+                    {Icon}
+                </div>
                 {text && (
-                    <span className="text-sm font-medium text-muted-foreground">
+                    <span className="text-xs font-medium text-muted-foreground">
                         {text}
                     </span>
                 )}

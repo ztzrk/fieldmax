@@ -30,6 +30,33 @@ import {
     TableFieldRefundCell,
 } from "@/components/shared/fields/TableFieldQuickControls";
 
+const FieldThumbnail = ({
+    url,
+    name,
+}: {
+    url?: string;
+    name: string;
+}) => {
+    const [hasError, setHasError] = useState(false);
+
+    return (
+        <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-border/60 bg-muted/60 flex items-center justify-center">
+            {url && !hasError ? (
+                <Image
+                    src={url}
+                    alt={name}
+                    fill
+                    sizes="36px"
+                    className="object-cover"
+                    onError={() => setHasError(true)}
+                />
+            ) : (
+                <Trophy className="h-4 w-4 text-muted-foreground/60" />
+            )}
+        </div>
+    );
+};
+
 /**
  * Component for rendering action buttons (Edit, Refund Quick-Edit, Delete) for a field row.
  */
@@ -138,19 +165,7 @@ export const renterAllFieldColumns: ColumnDef<FieldResponseSchema>[] = [
                     href={`/renter/fields/${row.original.id}`}
                     className="group/name flex items-center gap-3 min-w-0"
                 >
-                    <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-border/60 bg-muted/60 flex items-center justify-center">
-                        {photoUrl ? (
-                            <Image
-                                src={photoUrl}
-                                alt={row.original.name}
-                                fill
-                                sizes="36px"
-                                className="object-cover"
-                            />
-                        ) : (
-                            <Trophy className="h-4 w-4 text-muted-foreground/60" />
-                        )}
-                    </div>
+                    <FieldThumbnail url={photoUrl} name={row.original.name} />
                     <span className="font-medium text-foreground truncate max-w-[220px] group-hover/name:text-primary transition-colors">
                         {row.original.name}
                     </span>

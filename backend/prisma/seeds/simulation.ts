@@ -10,6 +10,7 @@ import {
     RescheduleStatus,
     UserRole,
 } from "@prisma/client";
+import { randomUUID } from "crypto";
 import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
@@ -109,27 +110,30 @@ export async function seedSimulation(scale: Scale = "LARGE") {
 
     const CONFIG = {
         SMALL: {
-            customers: 25,
-            renters: 8,
+            customers: 40,
+            renters: 10,
             venuesPerRenter: { min: 1, max: 2 },
             fieldsPerVenue: { min: 2, max: 3 },
-            bookingsPerField: { min: 8, max: 15 },
+            bookingsPerField: { min: 60, max: 100 },
+            demoFieldBookings: 240,
             reports: 15,
         },
         MEDIUM: {
-            customers: 100,
-            renters: 30,
-            venuesPerRenter: { min: 2, max: 4 },
-            fieldsPerVenue: { min: 3, max: 5 },
-            bookingsPerField: { min: 20, max: 45 },
+            customers: 120,
+            renters: 25,
+            venuesPerRenter: { min: 2, max: 3 },
+            fieldsPerVenue: { min: 3, max: 4 },
+            bookingsPerField: { min: 120, max: 190 },
+            demoFieldBookings: 420,
             reports: 45,
         },
         LARGE: {
-            customers: 400,
-            renters: 80,
-            venuesPerRenter: { min: 2, max: 5 },
-            fieldsPerVenue: { min: 3, max: 6 },
-            bookingsPerField: { min: 40, max: 100 },
+            customers: 360,
+            renters: 40,
+            venuesPerRenter: { min: 2, max: 3 },
+            fieldsPerVenue: { min: 3, max: 5 },
+            bookingsPerField: { min: 160, max: 260 },
+            demoFieldBookings: 560,
             reports: 120,
         },
     };
@@ -220,8 +224,8 @@ export async function seedSimulation(scale: Scale = "LARGE") {
         "https://images.unsplash.com/photo-1517649763962-0c623066013b?q=80&w=1000&auto=format&fit=crop",
         "https://images.unsplash.com/photo-1504450874802-0ba2bcd9b5ae?q=80&w=1000&auto=format&fit=crop",
         "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1000&auto=format&fit=crop",
-        "https://images.unsplash.com/photo-1546519638-68e109498ee3?q=80&w=1000&auto=format&fit=crop",
-        "https://images.unsplash.com/photo-1626224583764-847890e045b5?q=80&w=1000&auto=format&fit=crop",
+        "https://images.unsplash.com/photo-1515523110800-9415d13b84a8?q=80&w=1000&auto=format&fit=crop",
+        "https://images.unsplash.com/photo-1613918431703-aa50889e3be9?q=80&w=1000&auto=format&fit=crop",
     ];
 
     const sportPhotoPools: Record<string, string[]> = {
@@ -237,19 +241,17 @@ export async function seedSimulation(scale: Scale = "LARGE") {
             "https://images.unsplash.com/photo-1529900748604-07564a03e7a6?q=80&w=1000&auto=format&fit=crop",
             "https://images.unsplash.com/photo-1575361204480-aadea25e6e68?q=80&w=1000&auto=format&fit=crop",
             "https://images.unsplash.com/photo-1574629810360-7efbbe195018?q=80&w=1000&auto=format&fit=crop",
-            "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1518604666860-9ed391f76460?q=80&w=1000&auto=format&fit=crop",
             "https://images.unsplash.com/photo-1431324155629-1a6deb1dec8d?q=80&w=1000&auto=format&fit=crop",
             "https://images.unsplash.com/photo-1577223625816-7546f13df25d?q=80&w=1000&auto=format&fit=crop",
         ],
         badminton: [
-            "https://images.unsplash.com/photo-1626224583764-847890e045b5?q=80&w=1000&auto=format&fit=crop",
-            "https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?q=80&w=1000&auto=format&fit=crop",
             "https://images.unsplash.com/photo-1613918431703-aa50889e3be9?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?q=80&w=1000&auto=format&fit=crop",
             "https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?q=80&w=1000&auto=format&fit=crop",
             "https://images.unsplash.com/photo-1521537634581-0dced2fee2ef?q=80&w=1000&auto=format&fit=crop",
         ],
         basketball: [
-            "https://images.unsplash.com/photo-1546519638-68e109498ee3?q=80&w=1000&auto=format&fit=crop",
             "https://images.unsplash.com/photo-1504450874802-0ba2bcd9b5ae?q=80&w=1000&auto=format&fit=crop",
             "https://images.unsplash.com/photo-1519861531473-9200262188bf?q=80&w=1000&auto=format&fit=crop",
             "https://images.unsplash.com/photo-1515523110800-9415d13b84a8?q=80&w=1000&auto=format&fit=crop",
@@ -271,8 +273,8 @@ export async function seedSimulation(scale: Scale = "LARGE") {
         "table tennis": [
             "https://images.unsplash.com/photo-1534158914592-062992fbe900?q=80&w=1000&auto=format&fit=crop",
             "https://images.unsplash.com/photo-1609710228159-0fa9bd7c0827?q=80&w=1000&auto=format&fit=crop",
-            "https://images.unsplash.com/photo-1593341646782-e0b495cffd32?q=80&w=1000&auto=format&fit=crop",
             "https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1517649763962-0c623066013b?q=80&w=1000&auto=format&fit=crop",
         ],
         swimming: [
             "https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?q=80&w=1000&auto=format&fit=crop",
@@ -290,7 +292,7 @@ export async function seedSimulation(scale: Scale = "LARGE") {
             "https://images.unsplash.com/photo-1554068865-24cecd4e34b8?q=80&w=1000&auto=format&fit=crop",
             "https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?q=80&w=1000&auto=format&fit=crop",
             "https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?q=80&w=1000&auto=format&fit=crop",
-            "https://images.unsplash.com/photo-1626224583764-847890e045b5?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1613918431703-aa50889e3be9?q=80&w=1000&auto=format&fit=crop",
         ],
     };
 
@@ -501,7 +503,7 @@ export async function seedSimulation(scale: Scale = "LARGE") {
             password: hashedPassword,
             role: "RENTER",
             isVerified: true,
-            createdAt: new Date(Date.now() - 730 * 24 * 60 * 60 * 1000),
+            createdAt: new Date(Date.now() - 1150 * 24 * 60 * 60 * 1000),
             profile: {
                 create: {
                     companyName: "GOR Sultan Sport Nusantara",
@@ -545,6 +547,9 @@ export async function seedSimulation(scale: Scale = "LARGE") {
     });
     await prisma.user.createMany({ data: customerData });
     const customers = await prisma.user.findMany({ where: { role: "USER" } });
+    const nonDemoCustomers = customers.filter((c) => c.id !== demoUser.id);
+    const bulkCustomerPool =
+        nonDemoCustomers.length > 0 ? nonDemoCustomers : customers;
     console.log("✅ Pelanggan berhasil dibuat.\n");
 
     let totalVenues = 0;
@@ -580,6 +585,7 @@ export async function seedSimulation(scale: Scale = "LARGE") {
             status: "APPROVED",
             isRefundable: true,
             refundDeadlineHours: 24,
+            createdAt: new Date(Date.now() - 1120 * 24 * 60 * 60 * 1000),
             schedules: {
                 create: [0, 1, 2, 3, 4, 5, 6].map((day) => ({
                     dayOfWeek: day,
@@ -774,6 +780,55 @@ export async function seedSimulation(scale: Scale = "LARGE") {
     });
     totalBlocks += 4;
 
+    const reservedSlots = new Set<string>();
+    const markSlotReserved = (
+        fieldId: string,
+        bDate: Date,
+        startMin: number,
+        durHours: number
+    ) => {
+        const dStr = bDate.toISOString().split("T")[0];
+        const sH = Math.floor(startMin / 60);
+        for (let h = sH; h < sH + durHours; h++) {
+            reservedSlots.add(`${fieldId}:${dStr}:${h}`);
+        }
+    };
+    const isSlotFree = (
+        fieldId: string,
+        bDate: Date,
+        startMin: number,
+        durHours: number
+    ) => {
+        const dStr = bDate.toISOString().split("T")[0];
+        const sH = Math.floor(startMin / 60);
+        for (let h = sH; h < sH + durHours; h++) {
+            if (reservedSlots.has(`${fieldId}:${dStr}:${h}`)) return false;
+        }
+        return true;
+    };
+
+    // Reserve demo FieldBlocks so random demo bookings never collide with them
+    for (let h = 8; h < 12; h++) {
+        reservedSlots.add(
+            `${demoField1.id}:${wibDateOnly(2).toISOString().split("T")[0]}:${h}`
+        );
+    }
+    for (let h = 19; h < 21; h++) {
+        reservedSlots.add(
+            `${demoField1.id}:${wibDateOnly(5).toISOString().split("T")[0]}:${h}`
+        );
+    }
+    for (let h = 0; h < 24; h++) {
+        reservedSlots.add(
+            `${demoField2.id}:${wibDateOnly(1).toISOString().split("T")[0]}:${h}`
+        );
+    }
+    for (let h = 9; h < 17; h++) {
+        reservedSlots.add(
+            `${demoField3.id}:${wibDateOnly(7).toISOString().split("T")[0]}:${h}`
+        );
+    }
+
     // Curated Demo Bookings for demoUser & demoRenter covering every state
     const createCuratedBooking = async (opts: {
         fieldId: string;
@@ -896,6 +951,14 @@ export async function seedSimulation(scale: Scale = "LARGE") {
         });
         totalBookings++;
         if (opts.refund) totalRefunds++;
+        if (opts.status !== "CANCELLED") {
+            markSlotReserved(
+                opts.fieldId,
+                bDate,
+                opts.startMinute,
+                opts.durationHours
+            );
+        }
         return created;
     };
 
@@ -1232,6 +1295,448 @@ export async function seedSimulation(scale: Scale = "LARGE") {
         checkedIn: false,
     });
 
+    // Helper: 3-year realistic booking generator using batch createMany
+    const sampleThreeYearDayOffset = (): number => {
+        const roll = Math.random();
+        if (roll < 0.35) {
+            // Last 90 days + up to +15 days future (dense recent & current month)
+            return randomInt(-90, 15);
+        }
+        if (roll < 0.7) {
+            // Months 4-12 (dense 12m chart)
+            return randomInt(-365, -91);
+        }
+        // Years 2-3 (full 3-year historical depth: -1095..-366)
+        return randomInt(-1095, -366);
+    };
+
+    const generateFieldBookingsBatch = async (params: {
+        fieldId: string;
+        renterId: string;
+        pricePerHour: number;
+        pricingRules: PricingRuleDef[];
+        openDays: number[];
+        effOpenMin: number;
+        effCloseMin: number;
+        effRefundable: boolean;
+        effRefundDeadlineHours: number | null;
+        count: number;
+        customerPool: typeof customers;
+        forcedDayOffsets?: number[];
+    }) => {
+        const bookingsBatch: Prisma.BookingCreateManyInput[] = [];
+        const paymentsBatch: Prisma.PaymentCreateManyInput[] = [];
+        const refundsBatch: Prisma.BookingRefundCreateManyInput[] = [];
+        const reschedulesBatch: Prisma.RescheduleRequestCreateManyInput[] = [];
+        const reviewsBatch: Prisma.ReviewCreateManyInput[] = [];
+
+        const dayOffsetsList: number[] = [...(params.forcedDayOffsets ?? [])];
+        while (dayOffsetsList.length < params.count) {
+            dayOffsetsList.push(sampleThreeYearDayOffset());
+        }
+
+        for (const daysOffset of dayOffsetsList) {
+            const customer = pickRandom(params.customerPool);
+            if (!customer) continue;
+
+            const bookingDate = wibDateOnly(daysOffset);
+            const dayOfWeek = bookingDate.getUTCDay();
+            if (!params.openDays.includes(dayOfWeek)) continue;
+
+            // Try up to 4 times to pick a free realistic slot on this date
+            let startH = 0;
+            let duration = 1;
+            let foundFree = false;
+            for (let attempt = 0; attempt < 4; attempt++) {
+                const slot = getRealisticTimeSlot(
+                    params.effOpenMin,
+                    params.effCloseMin
+                );
+                const sMin = slot.startH * 60;
+                const eMin = sMin + slot.duration * 60;
+                if (
+                    eMin <= params.effCloseMin &&
+                    isSlotFree(params.fieldId, bookingDate, sMin, slot.duration)
+                ) {
+                    startH = slot.startH;
+                    duration = slot.duration;
+                    foundFree = true;
+                    break;
+                }
+            }
+            if (!foundFree) continue;
+
+            const startMinute = startH * 60;
+            const endMinute = startMinute + duration * 60;
+
+            const { totalPrice, breakdown } = computeBookingPricing(
+                params.pricePerHour,
+                params.pricingRules,
+                dayOfWeek,
+                startMinute,
+                duration
+            );
+
+            const advanceDays = randomInt(1, 7);
+            const bookingCreatedAt = new Date(
+                bookingDate.getTime() - advanceDays * 24 * 60 * 60 * 1000
+            );
+
+            const bookingId = randomUUID();
+            let bStatus: BookingStatus = "PENDING";
+            let pStatus: PaymentStatus = "PENDING";
+            let checkedInAt: Date | null = null;
+            let cancelledAt: Date | null = null;
+            let cancelledById: string | null = null;
+            let cancelledByRole: UserRole | null = null;
+            let cancellationReason: string | null = null;
+            let rescheduleCount = 0;
+            let lastRescheduledAt: Date | null = null;
+
+            const isPast = daysOffset < 0;
+
+            if (isPast) {
+                const r = Math.random();
+                if (r < 0.74) {
+                    bStatus = "COMPLETED";
+                    pStatus = "PAID";
+                    checkedInAt = new Date(
+                        combineWibTimestamp(bookingDate, startMinute).getTime() -
+                            randomInt(2, 14) * 60 * 1000
+                    );
+                    if (Math.random() < 0.08) {
+                        rescheduleCount = 1;
+                        lastRescheduledAt = new Date(
+                            bookingDate.getTime() - 2 * 24 * 60 * 60 * 1000
+                        );
+                        const prevDate = wibDateOnly(daysOffset - 1);
+                        reschedulesBatch.push({
+                            id: randomUUID(),
+                            bookingId,
+                            requestedById: customer.id,
+                            reviewedById: params.renterId,
+                            oldBookingDate: prevDate,
+                            oldStartTime: minutesToPrismaTime(startMinute),
+                            oldEndTime: minutesToPrismaTime(endMinute),
+                            oldStartMinute: startMinute,
+                            oldEndMinute: endMinute,
+                            newBookingDate: bookingDate,
+                            newStartTime: minutesToPrismaTime(startMinute),
+                            newEndTime: minutesToPrismaTime(endMinute),
+                            newStartMinute: startMinute,
+                            newEndMinute: endMinute,
+                            newTotalPrice: totalPrice,
+                            reason: pickRandom(rescheduleReasons),
+                            status: "APPROVED",
+                            reviewedAt: lastRescheduledAt,
+                            createdAt: new Date(
+                                lastRescheduledAt.getTime() - 4 * 60 * 60 * 1000
+                            ),
+                            updatedAt: lastRescheduledAt,
+                        });
+                        totalReschedules++;
+                    }
+                } else if (r < 0.81) {
+                    bStatus = "NO_SHOW";
+                    pStatus = "PAID";
+                } else if (r < 0.91) {
+                    bStatus = "CANCELLED";
+                    pStatus = "PAID";
+                    const byRenter = !params.effRefundable
+                        ? true
+                        : Math.random() < 0.35;
+                    cancelledByRole = byRenter ? "RENTER" : "USER";
+                    cancelledById = byRenter ? params.renterId : customer.id;
+                    const leadHoursForCancel = Math.max(
+                        48,
+                        (params.effRefundDeadlineHours ?? 24) + 6
+                    );
+                    cancelledAt = new Date(
+                        combineWibTimestamp(bookingDate, startMinute).getTime() -
+                            leadHoursForCancel * 60 * 60 * 1000
+                    );
+                    cancellationReason = byRenter
+                        ? pickRandom(renterCancelReasons)
+                        : pickRandom(userCancelReasons);
+                    const bank = pickRandom(bankOptions);
+                    const isProcessed = Math.random() < 0.9;
+                    refundsBatch.push({
+                        id: randomUUID(),
+                        bookingId,
+                        amount: totalPrice,
+                        status: isProcessed ? "PROCESSED" : "PENDING",
+                        bankName: bank.bank,
+                        accountNumber: `${bank.prefix}${randomInt(100000, 999999)}`,
+                        accountHolderName: customer.fullName,
+                        refundReference:
+                            isProcessed && adminUser
+                                ? `TRF-${bank.bank.toUpperCase()}-${randomInt(100000, 999999)}`
+                                : null,
+                        adminNote:
+                            isProcessed && adminUser
+                                ? "Pengembalian dana selesai diproses."
+                                : null,
+                        processedById:
+                            isProcessed && adminUser ? adminUser.id : null,
+                        processedAt:
+                            isProcessed && adminUser
+                                ? new Date(
+                                      cancelledAt.getTime() + 24 * 60 * 60 * 1000
+                                  )
+                                : null,
+                        createdAt: cancelledAt,
+                        updatedAt: cancelledAt,
+                    });
+                    totalRefunds++;
+                } else if (r < 0.96) {
+                    bStatus = "CANCELLED";
+                    pStatus = "EXPIRED";
+                    cancelledAt = new Date(
+                        bookingCreatedAt.getTime() + 30 * 60 * 1000
+                    );
+                } else {
+                    bStatus = "CANCELLED";
+                    pStatus = "FAILED";
+                    cancelledAt = new Date(
+                        bookingCreatedAt.getTime() + 10 * 60 * 1000
+                    );
+                }
+            } else {
+                const r = Math.random();
+                if (r < 0.76) {
+                    bStatus = "CONFIRMED";
+                    pStatus = "PAID";
+                    if (daysOffset === 0 && Math.random() < 0.45) {
+                        checkedInAt = new Date(Date.now() - 10 * 60 * 1000);
+                    }
+                    if (daysOffset >= 2 && Math.random() < 0.08) {
+                        const resRoll = Math.random();
+                        const targetDate = wibDateOnly(daysOffset + 1);
+                        const targetPricing = computeBookingPricing(
+                            params.pricePerHour,
+                            params.pricingRules,
+                            targetDate.getUTCDay(),
+                            params.effOpenMin,
+                            duration
+                        );
+                        const resStatus: RescheduleStatus =
+                            resRoll < 0.45
+                                ? "PENDING"
+                                : resRoll < 0.75
+                                  ? "REJECTED"
+                                  : "CANCELLED";
+                        reschedulesBatch.push({
+                            id: randomUUID(),
+                            bookingId,
+                            requestedById: customer.id,
+                            reviewedById:
+                                resStatus === "REJECTED"
+                                    ? params.renterId
+                                    : null,
+                            oldBookingDate: bookingDate,
+                            oldStartTime: minutesToPrismaTime(startMinute),
+                            oldEndTime: minutesToPrismaTime(endMinute),
+                            oldStartMinute: startMinute,
+                            oldEndMinute: endMinute,
+                            newBookingDate: targetDate,
+                            newStartTime: minutesToPrismaTime(
+                                params.effOpenMin
+                            ),
+                            newEndTime: minutesToPrismaTime(
+                                params.effOpenMin + duration * 60
+                            ),
+                            newStartMinute: params.effOpenMin,
+                            newEndMinute: params.effOpenMin + duration * 60,
+                            newTotalPrice: targetPricing.totalPrice,
+                            reason: pickRandom(rescheduleReasons),
+                            rejectionReason:
+                                resStatus === "REJECTED"
+                                    ? pickRandom(rescheduleRejectReasons)
+                                    : null,
+                            status: resStatus,
+                            reviewedAt:
+                                resStatus === "REJECTED" ? new Date() : null,
+                            createdAt: bookingCreatedAt,
+                            updatedAt: bookingCreatedAt,
+                        });
+                        totalReschedules++;
+                    }
+                } else if (r < 0.9) {
+                    bStatus = "PENDING";
+                    pStatus = "PENDING";
+                } else {
+                    bStatus = "CANCELLED";
+                    pStatus = "PAID";
+                    const byRenter = !params.effRefundable
+                        ? true
+                        : Math.random() < 0.3;
+                    cancelledByRole = byRenter ? "RENTER" : "USER";
+                    cancelledById = byRenter ? params.renterId : customer.id;
+                    cancelledAt = new Date(
+                        Date.now() - randomInt(1, 18) * 60 * 60 * 1000
+                    );
+                    cancellationReason = byRenter
+                        ? pickRandom(renterCancelReasons)
+                        : pickRandom(userCancelReasons);
+                    const bank = pickRandom(bankOptions);
+                    const skipBank = byRenter && Math.random() < 0.5;
+                    refundsBatch.push({
+                        id: randomUUID(),
+                        bookingId,
+                        amount: totalPrice,
+                        status: "PENDING",
+                        bankName: skipBank ? null : bank.bank,
+                        accountNumber: skipBank
+                            ? null
+                            : `${bank.prefix}${randomInt(100000, 999999)}`,
+                        accountHolderName: skipBank ? null : customer.fullName,
+                        createdAt: cancelledAt,
+                        updatedAt: cancelledAt,
+                    });
+                    totalRefunds++;
+                }
+            }
+
+            if (bStatus !== "CANCELLED") {
+                markSlotReserved(params.fieldId, bookingDate, startMinute, duration);
+            }
+
+            const effectiveCreatedAt =
+                bStatus === "PENDING" && !isPast
+                    ? new Date(Date.now() - randomInt(2, 20) * 60 * 1000)
+                    : bookingCreatedAt;
+
+            bookingsBatch.push({
+                id: bookingId,
+                userId: customer.id,
+                fieldId: params.fieldId,
+                bookingDate,
+                startTime: minutesToPrismaTime(startMinute),
+                endTime: minutesToPrismaTime(endMinute),
+                startMinute,
+                endMinute,
+                totalPrice,
+                priceBreakdown: breakdown as unknown as Prisma.InputJsonValue,
+                status: bStatus,
+                checkedInAt,
+                rescheduleCount,
+                lastRescheduledAt,
+                cancelledAt,
+                cancelledById,
+                cancelledByRole,
+                cancellationReason,
+                isRefundableSnapshot: params.effRefundable,
+                refundDeadlineHoursSnapshot: params.effRefundDeadlineHours,
+                createdAt: effectiveCreatedAt,
+            });
+
+            paymentsBatch.push({
+                id: randomUUID(),
+                bookingId,
+                amount: totalPrice,
+                status: pStatus,
+                createdAt: effectiveCreatedAt,
+                updatedAt:
+                    pStatus === "PAID"
+                        ? new Date(effectiveCreatedAt.getTime() + 5 * 60 * 1000)
+                        : effectiveCreatedAt,
+            });
+
+            if (bStatus === "COMPLETED" && Math.random() < 0.45) {
+                const tmpl = pickRandom(idReviewTemplates);
+                const reviewCreatedAt = new Date(
+                    bookingDate.getTime() +
+                        (startH + duration + randomInt(1, 24)) * 60 * 60 * 1000
+                );
+                reviewsBatch.push({
+                    id: randomUUID(),
+                    userId: customer.id,
+                    fieldId: params.fieldId,
+                    bookingId,
+                    rating: tmpl.rating,
+                    comment: tmpl.text,
+                    createdAt: reviewCreatedAt,
+                });
+            }
+        }
+
+        const CHUNK = 1000;
+        for (let i = 0; i < bookingsBatch.length; i += CHUNK) {
+            await prisma.booking.createMany({
+                data: bookingsBatch.slice(i, i + CHUNK),
+            });
+        }
+        for (let i = 0; i < paymentsBatch.length; i += CHUNK) {
+            await prisma.payment.createMany({
+                data: paymentsBatch.slice(i, i + CHUNK),
+            });
+        }
+        for (let i = 0; i < refundsBatch.length; i += CHUNK) {
+            await prisma.bookingRefund.createMany({
+                data: refundsBatch.slice(i, i + CHUNK),
+            });
+        }
+        for (let i = 0; i < reschedulesBatch.length; i += CHUNK) {
+            await prisma.rescheduleRequest.createMany({
+                data: reschedulesBatch.slice(i, i + CHUNK),
+            });
+        }
+        for (let i = 0; i < reviewsBatch.length; i += CHUNK) {
+            await prisma.review.createMany({
+                data: reviewsBatch.slice(i, i + CHUNK),
+            });
+        }
+        totalBookings += bookingsBatch.length;
+    };
+
+    // Populate 3-year realistic history + daily recent activity for demoRenter fields
+    const guaranteedLast30Days = [
+        0, 0, 0,
+        ...Array.from({ length: 30 }, (_, idx) => -(idx + 1)),
+    ];
+    await generateFieldBookingsBatch({
+        fieldId: demoField1.id,
+        renterId: demoRenter.id,
+        pricePerHour: 100000,
+        pricingRules: demoFieldFutsalRules,
+        openDays: [0, 1, 2, 3, 4, 5, 6],
+        effOpenMin: 420,
+        effCloseMin: 1440,
+        effRefundable: true,
+        effRefundDeadlineHours: 24,
+        count: SETTINGS.demoFieldBookings,
+        customerPool: bulkCustomerPool,
+        forcedDayOffsets: guaranteedLast30Days,
+    });
+    await generateFieldBookingsBatch({
+        fieldId: demoField2.id,
+        renterId: demoRenter.id,
+        pricePerHour: 250000,
+        pricingRules: [],
+        openDays: [0, 1, 2, 3, 4, 5, 6],
+        effOpenMin: 420,
+        effCloseMin: 1080,
+        effRefundable: true,
+        effRefundDeadlineHours: 48,
+        count: SETTINGS.demoFieldBookings,
+        customerPool: bulkCustomerPool,
+        forcedDayOffsets: guaranteedLast30Days,
+    });
+    await generateFieldBookingsBatch({
+        fieldId: demoField3.id,
+        renterId: demoRenter.id,
+        pricePerHour: 80000,
+        pricingRules: [],
+        openDays: [0, 1, 2, 3, 4, 5, 6],
+        effOpenMin: 360,
+        effCloseMin: 1440,
+        effRefundable: false,
+        effRefundDeadlineHours: null,
+        count: SETTINGS.demoFieldBookings,
+        customerPool: bulkCustomerPool,
+        forcedDayOffsets: guaranteedLast30Days,
+    });
+
     // 4B. PROCESS BULK RENTERS (INDONESIAN IDENTITIES)
     console.log(
         `🏢 Memproses ${SETTINGS.renters} Mitra Pengelola (Parallel Batches)...`
@@ -1250,7 +1755,7 @@ export async function seedSimulation(scale: Scale = "LARGE") {
         const cityObj = pickRandom(cities);
         const district = pickRandom(cityObj.districts);
 
-        const renterDaysAgo = randomInt(180, 1430);
+        const renterDaysAgo = randomInt(400, 1150);
         const renterCreatedAt = new Date(
             Date.now() - renterDaysAgo * 24 * 60 * 60 * 1000
         );
@@ -1515,359 +2020,25 @@ export async function seedSimulation(scale: Scale = "LARGE") {
                     totalBlocks++;
                 }
 
-                // Generate Bookings across 2023 - 2026
+                // Generate Bookings across the last 3 full years
                 const numBookings = randomInt(
                     SETTINGS.bookingsPerField.min,
                     SETTINGS.bookingsPerField.max
                 );
 
-                const bookingPayloads: Prisma.BookingCreateInput[] = [];
-
-                for (let b = 0; b < numBookings; b++) {
-                    const customer = pickRandom(customers);
-                    if (!customer) continue;
-
-                    const daysAgoMax = 1400;
-                    const u = Math.random();
-                    // Keep future bookings within +1..+16 days so they don't collide with +18..+28 FieldBlocks
-                    const daysOffset = Math.round(
-                        16 - Math.pow(u, 1.25) * (daysAgoMax + 16)
-                    );
-
-                    const bookingDate = wibDateOnly(daysOffset);
-                    const dayOfWeek = bookingDate.getUTCDay();
-                    if (!openDays.includes(dayOfWeek)) continue;
-
-                    const { startH, duration } = getRealisticTimeSlot(
-                        effOpenMin,
-                        effCloseMin
-                    );
-                    const startMinute = startH * 60;
-                    const endMinute = startMinute + duration * 60;
-                    if (endMinute > effCloseMin) continue;
-
-                    const { totalPrice, breakdown } = computeBookingPricing(
-                        pricePerHour,
-                        pricingRules,
-                        dayOfWeek,
-                        startMinute,
-                        duration
-                    );
-
-                    const advanceDays = randomInt(1, 7);
-                    const bookingCreatedAt = new Date(
-                        bookingDate.getTime() -
-                            advanceDays * 24 * 60 * 60 * 1000
-                    );
-
-                    let bStatus: BookingStatus = "PENDING";
-                    let pStatus: PaymentStatus = "PENDING";
-                    let checkedInAt: Date | null = null;
-                    let cancelledAt: Date | null = null;
-                    let cancelledById: string | null = null;
-                    let cancelledByRole: UserRole | null = null;
-                    let cancellationReason: string | null = null;
-                    let refundCreate:
-                        | Prisma.BookingRefundCreateWithoutBookingInput
-                        | undefined;
-                    let rescheduleCreate:
-                        | Prisma.RescheduleRequestCreateWithoutBookingInput
-                        | undefined;
-                    let rescheduleCount = 0;
-                    let lastRescheduledAt: Date | null = null;
-
-                    const isPast = daysOffset < 0;
-
-                    if (isPast) {
-                        const r = Math.random();
-                        if (r < 0.72) {
-                            bStatus = "COMPLETED";
-                            pStatus = "PAID";
-                            checkedInAt = new Date(
-                                combineWibTimestamp(
-                                    bookingDate,
-                                    startMinute
-                                ).getTime() -
-                                    randomInt(2, 14) * 60 * 1000
-                            );
-                            if (Math.random() < 0.08) {
-                                rescheduleCount = 1;
-                                lastRescheduledAt = new Date(
-                                    bookingDate.getTime() - 2 * 24 * 60 * 60 * 1000
-                                );
-                                const prevDate = wibDateOnly(daysOffset - 1);
-                                rescheduleCreate = {
-                                    requestedBy: {
-                                        connect: { id: customer.id },
-                                    },
-                                    reviewedBy: {
-                                        connect: { id: renter.id },
-                                    },
-                                    oldBookingDate: prevDate,
-                                    oldStartTime: minutesToPrismaTime(startMinute),
-                                    oldEndTime: minutesToPrismaTime(endMinute),
-                                    oldStartMinute: startMinute,
-                                    oldEndMinute: endMinute,
-                                    newBookingDate: bookingDate,
-                                    newStartTime: minutesToPrismaTime(startMinute),
-                                    newEndTime: minutesToPrismaTime(endMinute),
-                                    newStartMinute: startMinute,
-                                    newEndMinute: endMinute,
-                                    newTotalPrice: totalPrice,
-                                    reason: pickRandom(rescheduleReasons),
-                                    status: "APPROVED",
-                                    reviewedAt: lastRescheduledAt,
-                                };
-                                totalReschedules++;
-                            }
-                        } else if (r < 0.8) {
-                            bStatus = "NO_SHOW";
-                            pStatus = "PAID";
-                        } else if (r < 0.91) {
-                            // Paid booking cancelled with refund (mostly PROCESSED)
-                            // If field is Non-Refundable, only RENTER can cancel a paid booking
-                            bStatus = "CANCELLED";
-                            pStatus = "PAID";
-                            const byRenter = !effRefundable
-                                ? true
-                                : Math.random() < 0.35;
-                            cancelledByRole = byRenter ? "RENTER" : "USER";
-                            cancelledById = byRenter ? renter.id : customer.id;
-                            const leadHoursForCancel = Math.max(
-                                48,
-                                (effRefundDeadlineHours ?? 24) + 6
-                            );
-                            cancelledAt = new Date(
-                                combineWibTimestamp(
-                                    bookingDate,
-                                    startMinute
-                                ).getTime() -
-                                    leadHoursForCancel * 60 * 60 * 1000
-                            );
-                            cancellationReason = byRenter
-                                ? pickRandom(renterCancelReasons)
-                                : pickRandom(userCancelReasons);
-                            const bank = pickRandom(bankOptions);
-                            const isProcessed = Math.random() < 0.88;
-                            refundCreate = {
-                                amount: totalPrice,
-                                status: isProcessed ? "PROCESSED" : "PENDING",
-                                bankName: bank.bank,
-                                accountNumber: `${bank.prefix}${randomInt(100000, 999999)}`,
-                                accountHolderName: customer.fullName,
-                                ...(isProcessed && adminUser
-                                    ? {
-                                          refundReference: `TRF-${bank.bank.toUpperCase()}-${randomInt(100000, 999999)}`,
-                                          adminNote:
-                                              "Pengembalian dana selesai diproses.",
-                                          processedBy: {
-                                              connect: { id: adminUser.id },
-                                          },
-                                          processedAt: new Date(
-                                              cancelledAt.getTime() +
-                                                  24 * 60 * 60 * 1000
-                                          ),
-                                      }
-                                    : {}),
-                            };
-                            totalRefunds++;
-                        } else if (r < 0.96) {
-                            bStatus = "CANCELLED";
-                            pStatus = "EXPIRED";
-                            cancelledAt = new Date(
-                                bookingCreatedAt.getTime() + 30 * 60 * 1000
-                            );
-                        } else {
-                            bStatus = "CANCELLED";
-                            pStatus = "FAILED";
-                            cancelledAt = new Date(
-                                bookingCreatedAt.getTime() + 10 * 60 * 1000
-                            );
-                        }
-                    } else {
-                        const r = Math.random();
-                        if (r < 0.72) {
-                            bStatus = "CONFIRMED";
-                            pStatus = "PAID";
-                            if (daysOffset === 0 && Math.random() < 0.4) {
-                                checkedInAt = new Date(
-                                    Date.now() - 10 * 60 * 1000
-                                );
-                            }
-                            // ~10% of future confirmed bookings have a RescheduleRequest
-                            if (daysOffset >= 2 && Math.random() < 0.1) {
-                                const resRoll = Math.random();
-                                const targetDate = wibDateOnly(daysOffset + 1);
-                                const targetPricing = computeBookingPricing(
-                                    pricePerHour,
-                                    pricingRules,
-                                    targetDate.getUTCDay(),
-                                    effOpenMin,
-                                    duration
-                                );
-                                const resStatus: RescheduleStatus =
-                                    resRoll < 0.45
-                                        ? "PENDING"
-                                        : resRoll < 0.75
-                                          ? "REJECTED"
-                                          : "CANCELLED";
-                                rescheduleCreate = {
-                                    requestedBy: {
-                                        connect: { id: customer.id },
-                                    },
-                                    ...(resStatus === "REJECTED"
-                                        ? {
-                                              reviewedBy: {
-                                                  connect: { id: renter.id },
-                                              },
-                                              reviewedAt: new Date(),
-                                              rejectionReason: pickRandom(
-                                                  rescheduleRejectReasons
-                                              ),
-                                          }
-                                        : {}),
-                                    oldBookingDate: bookingDate,
-                                    oldStartTime:
-                                        minutesToPrismaTime(startMinute),
-                                    oldEndTime: minutesToPrismaTime(endMinute),
-                                    oldStartMinute: startMinute,
-                                    oldEndMinute: endMinute,
-                                    newBookingDate: targetDate,
-                                    newStartTime:
-                                        minutesToPrismaTime(effOpenMin),
-                                    newEndTime: minutesToPrismaTime(
-                                        effOpenMin + duration * 60
-                                    ),
-                                    newStartMinute: effOpenMin,
-                                    newEndMinute: effOpenMin + duration * 60,
-                                    newTotalPrice: targetPricing.totalPrice,
-                                    reason: pickRandom(rescheduleReasons),
-                                    status: resStatus,
-                                };
-                                totalReschedules++;
-                            }
-                        } else if (r < 0.88) {
-                            bStatus = "PENDING";
-                            pStatus = "PENDING";
-                        } else {
-                            // Future cancelled booking awaiting refund
-                            // If field is Non-Refundable, only RENTER can cancel a paid booking
-                            bStatus = "CANCELLED";
-                            pStatus = "PAID";
-                            const byRenter = !effRefundable
-                                ? true
-                                : Math.random() < 0.3;
-                            cancelledByRole = byRenter ? "RENTER" : "USER";
-                            cancelledById = byRenter ? renter.id : customer.id;
-                            cancelledAt = new Date(
-                                Date.now() - randomInt(1, 18) * 60 * 60 * 1000
-                            );
-                            cancellationReason = byRenter
-                                ? pickRandom(renterCancelReasons)
-                                : pickRandom(userCancelReasons);
-                            const bank = pickRandom(bankOptions);
-                            refundCreate = {
-                                amount: totalPrice,
-                                status: "PENDING",
-                                ...(byRenter && Math.random() < 0.5
-                                    ? {}
-                                    : {
-                                          bankName: bank.bank,
-                                          accountNumber: `${bank.prefix}${randomInt(100000, 999999)}`,
-                                          accountHolderName: customer.fullName,
-                                      }),
-                            };
-                            totalRefunds++;
-                        }
-                    }
-
-                    const effectiveCreatedAt =
-                        bStatus === "PENDING" && !isPast
-                            ? new Date(
-                                  Date.now() - randomInt(2, 20) * 60 * 1000
-                              )
-                            : bookingCreatedAt;
-
-                    const bookingData: Prisma.BookingCreateInput = {
-                        user: { connect: { id: customer.id } },
-                        field: { connect: { id: field.id } },
-                        bookingDate,
-                        startTime: minutesToPrismaTime(startMinute),
-                        endTime: minutesToPrismaTime(endMinute),
-                        startMinute,
-                        endMinute,
-                        totalPrice,
-                        priceBreakdown:
-                            breakdown as unknown as Prisma.InputJsonValue,
-                        status: bStatus,
-                        checkedInAt,
-                        rescheduleCount,
-                        lastRescheduledAt,
-                        cancelledAt,
-                        ...(cancelledById
-                            ? { cancelledBy: { connect: { id: cancelledById } } }
-                            : {}),
-                        cancelledByRole,
-                        cancellationReason,
-                        isRefundableSnapshot: effRefundable,
-                        refundDeadlineHoursSnapshot: effRefundDeadlineHours,
-                        createdAt: effectiveCreatedAt,
-                        payment: {
-                            create: {
-                                amount: totalPrice,
-                                status: pStatus,
-                                createdAt: effectiveCreatedAt,
-                                updatedAt:
-                                    pStatus === "PAID"
-                                        ? new Date(
-                                              effectiveCreatedAt.getTime() +
-                                                  5 * 60 * 1000
-                                          )
-                                        : effectiveCreatedAt,
-                            },
-                        },
-                        ...(refundCreate
-                            ? { refund: { create: refundCreate } }
-                            : {}),
-                        ...(rescheduleCreate
-                            ? {
-                                  rescheduleRequests: {
-                                      create: rescheduleCreate,
-                                  },
-                              }
-                            : {}),
-                    };
-
-                    if (bStatus === "COMPLETED" && Math.random() < 0.5) {
-                        const tmpl = pickRandom(idReviewTemplates);
-                        const reviewCreatedAt = new Date(
-                            bookingDate.getTime() +
-                                (startH + duration + randomInt(1, 24)) *
-                                    60 *
-                                    60 *
-                                    1000
-                        );
-                        bookingData.review = {
-                            create: {
-                                userId: customer.id,
-                                fieldId: field.id,
-                                rating: tmpl.rating,
-                                comment: tmpl.text,
-                                createdAt: reviewCreatedAt,
-                            },
-                        };
-                    }
-
-                    bookingPayloads.push(bookingData);
-                }
-
-                for (let i = 0; i < bookingPayloads.length; i += 8) {
-                    const batch = bookingPayloads.slice(i, i + 8);
-                    await Promise.all(
-                        batch.map((data) => prisma.booking.create({ data }))
-                    );
-                }
-                totalBookings += bookingPayloads.length;
+                await generateFieldBookingsBatch({
+                    fieldId: field.id,
+                    renterId: renter.id,
+                    pricePerHour,
+                    pricingRules,
+                    openDays,
+                    effOpenMin,
+                    effCloseMin,
+                    effRefundable,
+                    effRefundDeadlineHours,
+                    count: numBookings,
+                    customerPool: bulkCustomerPool,
+                });
             }
         }
     });
