@@ -41,7 +41,7 @@ export function DataTableViewOptions<TData>({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-9 gap-1.5"
+                    className="h-9 gap-1.5 rounded-lg border-border/80 bg-background text-xs font-medium shadow-none"
                 >
                     <SlidersHorizontal className="h-3.5 w-3.5" />
                     <span>Kolom</span>

@@ -119,7 +119,7 @@ export const columns: ColumnDef<VenueResponseSchema>[] = [
             const index = row.index;
             const { pageIndex, pageSize } = table.getState().pagination;
             return (
-                <div className="text-center">
+                <div className="text-center text-xs text-muted-foreground tabular-nums">
                     {pageIndex * pageSize + index + 1}
                 </div>
             );
@@ -132,6 +132,14 @@ export const columns: ColumnDef<VenueResponseSchema>[] = [
         header: ({ column }) => (
             <SortableHeader column={column} title="Nama" />
         ),
+        cell: ({ row }) => (
+            <Link
+                href={`/renter/venues/${row.original.id}`}
+                className="font-medium text-foreground hover:text-primary transition-colors"
+            >
+                {row.original.name}
+            </Link>
+        ),
     },
     {
         accessorKey: "address",
@@ -142,7 +150,10 @@ export const columns: ColumnDef<VenueResponseSchema>[] = [
         cell: ({ row }) => {
             const address = row.original.address;
             return (
-                <div className="truncate max-w-[250px]" title={address}>
+                <div
+                    className="truncate max-w-[250px] text-muted-foreground"
+                    title={address}
+                >
                     {address}
                 </div>
             );
@@ -172,7 +183,7 @@ export const columns: ColumnDef<VenueResponseSchema>[] = [
                             : undefined
                     }
                 >
-                    <StatusBadge label={meta.label} tone={meta.tone} />
+                    <StatusBadge label={meta.label} tone={meta.tone} dot />
                 </div>
             );
         },

@@ -231,8 +231,10 @@ export default function EditFieldPage() {
                                     key={field.id}
                                     initialData={{
                                         ...field,
+                                        venueId: field.venue.id,
                                         description: field.description ?? "",
                                     }}
+                                    venuePolicy={field.venue}
                                     onSubmit={handleFormSubmit}
                                     isPending={isPending}
                                 />

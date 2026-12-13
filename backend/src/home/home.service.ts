@@ -1,4 +1,5 @@
 import prisma from "../db";
+import { resolveEffectiveRefundPolicy } from "../utils/bookingSchedule";
 
 export class HomeService {
     public async getLandingPageData() {
@@ -56,8 +57,22 @@ export class HomeService {
                         isClosed: false,
                     },
                     include: {
-                        venue: { select: { name: true, city: true } },
-                        photos: { take: 1, select: { url: true } },
+                        venue: {
+                            select: {
+                                name: true,
+                                city: true,
+                                isRefundable: true,
+                                refundDeadlineHours: true,
+                            },
+                        },
+                        photos: {
+                            take: 6,
+                            orderBy: [
+                                { isFeatured: "desc" },
+                                { createdAt: "asc" },
+                            ],
+                            select: { url: true },
+                        },
                         sportType: { select: { name: true } },
                     },
                 }),
@@ -93,8 +108,12 @@ export class HomeService {
         const featuredFieldsWithRating = featuredFields
             .map((field) => {
                 const stat = reviewStats.find((r) => r.fieldId === field.id);
+                const policy = resolveEffectiveRefundPolicy(field, field.venue);
                 return {
                     ...field,
+                    effectiveIsRefundable: policy.isRefundable,
+                    effectiveRefundDeadlineHours: policy.refundDeadlineHours,
+                    refundPolicySource: policy.source,
                     rating: stat?._avg.rating || 0,
                     reviewCount: stat?._count.rating || 0,
                 };

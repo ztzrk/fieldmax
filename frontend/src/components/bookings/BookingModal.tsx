@@ -35,12 +35,16 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { addDays, format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
+import { RefundPolicyBadge } from "@/components/shared/RefundPolicyFields";
+import { formatRefundDeadlineHours } from "@/lib/refundPolicy";
 
 interface BookingModalProps {
     fieldId: string;
     fieldName: string;
     venueName: string;
     pricePerHour: number;
+    isRefundable?: boolean;
+    refundDeadlineHours?: number;
     trigger?: React.ReactNode;
     isOpen?: boolean;
     onClose?: () => void;
@@ -62,6 +66,8 @@ export function BookingModal({
     fieldName,
     venueName,
     pricePerHour,
+    isRefundable = true,
+    refundDeadlineHours = 24,
     trigger,
     isOpen: controlledIsOpen,
     onClose,
@@ -736,6 +742,17 @@ export function BookingModal({
                             </div>
 
                             <div className="space-y-4 pt-3 border-t border-border">
+                                <div className="rounded-xl border border-border/70 bg-card/70 p-3 space-y-1.5">
+                                    <RefundPolicyBadge
+                                        isRefundable={isRefundable}
+                                        deadlineHours={refundDeadlineHours}
+                                    />
+                                    <p className="text-[11px] text-muted-foreground leading-relaxed">
+                                        {isRefundable
+                                            ? `Pembatalan pesanan lunas berhak refund 100% jika diajukan minimal ${formatRefundDeadlineHours(refundDeadlineHours)} sebelum jadwal bermain.`
+                                            : "Pesanan yang sudah dibayar tidak dapat dibatalkan atau direfund oleh pelanggan. Kebijakan ini akan terkunci pada tiket Anda."}
+                                    </p>
+                                </div>
                                 <div className="flex items-end justify-between gap-2">
                                     <div>
                                         <p className="text-xs font-medium text-muted-foreground">

@@ -14,6 +14,17 @@ export const fieldPhotoSchema = z.object({
 
 export type FieldPhoto = z.infer<typeof fieldPhotoSchema>;
 
+const nullableRefundDeadlineHoursSchema = z
+    .union([
+        z.null(),
+        z.coerce
+            .number()
+            .int("Batas waktu refund harus berupa bilangan bulat")
+            .min(1, "Batas waktu refund minimal 1 jam")
+            .max(720, "Batas waktu refund maksimal 720 jam (30 hari)"),
+    ])
+    .optional();
+
 export const createFieldSchema = z.object({
     name: z.string().min(1, "Field name is required"),
     venueId: z.string().uuid("Invalid venue ID"),
@@ -21,6 +32,8 @@ export const createFieldSchema = z.object({
     pricePerHour: z.coerce.number().min(0, "Price must be at least 0"),
     description: z.string().optional().nullable(),
     isClosed: z.boolean().optional(),
+    isRefundable: z.boolean().nullable().optional(),
+    refundDeadlineHours: nullableRefundDeadlineHoursSchema,
 });
 
 export type CreateField = z.infer<typeof createFieldSchema>;
@@ -33,6 +46,8 @@ export const updateFieldSchema = z.object({
     pricePerHour: z.coerce.number().min(0).optional(),
     description: z.string().optional().nullable(),
     isClosed: z.boolean().optional(),
+    isRefundable: z.boolean().nullable().optional(),
+    refundDeadlineHours: nullableRefundDeadlineHoursSchema,
 });
 
 export type UpdateField = z.infer<typeof updateFieldSchema>;
@@ -291,6 +306,11 @@ export const fieldResponseSchema = z.object({
     name: z.string(),
     pricePerHour: z.number().min(0),
     isClosed: z.boolean(),
+    isRefundable: z.boolean().nullable().optional(),
+    refundDeadlineHours: z.number().int().nullable().optional(),
+    effectiveIsRefundable: z.boolean().optional(),
+    effectiveRefundDeadlineHours: z.number().int().optional(),
+    refundPolicySource: z.enum(["FIELD", "VENUE"]).optional(),
     sportType: z.object({
         name: z.string(),
     }),
@@ -302,6 +322,8 @@ export const fieldResponseSchema = z.object({
         district: z.string().optional(),
         province: z.string().optional(),
         postalCode: z.string().optional(),
+        isRefundable: z.boolean().optional(),
+        refundDeadlineHours: z.number().int().optional(),
     }),
     photos: z.array(z.object({ url: z.string() })).optional(),
     rating: z.number().optional(),
@@ -335,6 +357,11 @@ export const fieldDetailResponseSchema = z.object({
     isClosed: z.boolean(),
     status: z.enum(["PENDING", "APPROVED", "REJECTED"]),
     rejectionReason: z.string().nullable().optional(),
+    isRefundable: z.boolean().nullable().optional(),
+    refundDeadlineHours: z.number().int().nullable().optional(),
+    effectiveIsRefundable: z.boolean().optional(),
+    effectiveRefundDeadlineHours: z.number().int().optional(),
+    refundPolicySource: z.enum(["FIELD", "VENUE"]).optional(),
     sportType: z.object({
         id: z.string(),
         name: z.string(),
@@ -348,6 +375,8 @@ export const fieldDetailResponseSchema = z.object({
         province: z.string().nullable().optional(),
         postalCode: z.string().nullable().optional(),
         description: z.string().nullable().optional(),
+        isRefundable: z.boolean().optional(),
+        refundDeadlineHours: z.number().int().optional(),
         latitude: z.number().nullable().optional(),
         longitude: z.number().nullable().optional(),
         schedules: z

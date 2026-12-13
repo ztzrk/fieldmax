@@ -172,7 +172,14 @@ export default function EditVenuePage() {
                             </CardDescription>
                         </div>
                         {venue.status === "APPROVED" ? (
-                            <CreateFieldButton venueId={venueId} />
+                            <CreateFieldButton
+                                venueId={venueId}
+                                venuePolicy={{
+                                    isRefundable: venue.isRefundable,
+                                    refundDeadlineHours:
+                                        venue.refundDeadlineHours,
+                                }}
+                            />
                         ) : (
                             <p className="text-sm text-muted-foreground">
                                 Tempat olahraga harus disetujui terlebih dahulu

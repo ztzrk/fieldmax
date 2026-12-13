@@ -69,9 +69,9 @@ export function DataTableFacetedFilter({
                     variant="outline"
                     size="sm"
                     className={cn(
-                        "h-9 border-dashed gap-1.5 font-normal",
+                        "h-9 rounded-lg border-dashed border-border/80 bg-background gap-1.5 text-xs font-medium shadow-none",
                         selectedSet.size > 0 &&
-                            "border-primary/40 bg-primary/5 hover:bg-primary/10"
+                            "border-solid border-primary/40 bg-primary/[0.06] text-foreground hover:bg-primary/10"
                     )}
                 >
                     <PlusCircle className="h-3.5 w-3.5 text-muted-foreground" />

@@ -2,6 +2,7 @@
 
 import { ColumnDef } from "@tanstack/react-table";
 import { MoreHorizontal } from "lucide-react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { SortableHeader } from "@/components/shared/DataTable";
 import {
@@ -21,60 +22,87 @@ import {
     APPROVAL_STATUS_META,
     StatusBadge,
 } from "@/components/shared/StatusBadge";
+import {
+    QuickFieldRefundDialog,
+    TableFieldClosureSwitch,
+    TableFieldRefundCell,
+} from "@/components/shared/fields/TableFieldQuickControls";
+
+interface VenuePolicyInfo {
+    name?: string;
+    isRefundable?: boolean;
+    refundDeadlineHours?: number;
+}
 
 /**
- * Component for rendering action buttons (Edit, Delete) for a field row within a venue.
+ * Component for rendering action buttons (Edit, Refund Quick-Edit, Delete) for a field row within a venue.
  */
 const ActionsCell = ({
     field,
     venueId,
+    venuePolicy,
 }: {
     field: FieldNestedResponseSchema;
     venueId: string;
+    venuePolicy?: VenuePolicyInfo | null;
 }) => {
     const { mutate: deleteField } = useDeleteField();
+    const [refundOpen, setRefundOpen] = useState(false);
 
     return (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="h-8 w-8 p-0">
-                    <span className="sr-only">Buka menu aksi</span>
-                    <MoreHorizontal className="h-4 w-4" />
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Aksi</DropdownMenuLabel>
-                <DropdownMenuItem asChild>
-                    <Link
-                        href={`/renter/fields/${field.id}?fromVenue=${venueId}`}
-                    >
-                        Edit Detail
-                    </Link>
-                </DropdownMenuItem>
-                <ConfirmationDialog
-                    trigger={
-                        <DropdownMenuItem
-                            className="text-destructive"
-                            onSelect={(e) => e.preventDefault()}
+        <>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" className="h-8 w-8 p-0">
+                        <span className="sr-only">Buka menu aksi</span>
+                        <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>Aksi</DropdownMenuLabel>
+                    <DropdownMenuItem asChild>
+                        <Link
+                            href={`/renter/fields/${field.id}?fromVenue=${venueId}`}
                         >
-                            Hapus
-                        </DropdownMenuItem>
-                    }
-                    title="Apakah Anda yakin?"
-                    description={`Tindakan ini akan menghapus lapangan "${field.name}" secara permanen.`}
-                    onConfirm={() => deleteField(field.id)}
-                />
-            </DropdownMenuContent>
-        </DropdownMenu>
+                            Edit Detail
+                        </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setRefundOpen(true)}>
+                        Atur Kebijakan Refund
+                    </DropdownMenuItem>
+                    <ConfirmationDialog
+                        trigger={
+                            <DropdownMenuItem
+                                className="text-destructive"
+                                onSelect={(e) => e.preventDefault()}
+                            >
+                                Hapus
+                            </DropdownMenuItem>
+                        }
+                        title="Apakah Anda yakin?"
+                        description={`Tindakan ini akan menghapus lapangan "${field.name}" secara permanen.`}
+                        onConfirm={() => deleteField(field.id)}
+                    />
+                </DropdownMenuContent>
+            </DropdownMenu>
+
+            <QuickFieldRefundDialog
+                field={field}
+                open={refundOpen}
+                onOpenChange={setRefundOpen}
+                fallbackVenuePolicy={venuePolicy}
+            />
+        </>
     );
 };
 
 /**
  * Column definitions for the "Fields in this Venue" table.
- * Includes checkboxes, name, sport type, price, status, and actions.
+ * Includes checkboxes, name, sport type, price, inline refund policy & closure controls, status, and actions.
  */
 export const getRenterFieldColumns = (
-    venueId: string
+    venueId: string,
+    venuePolicy?: VenuePolicyInfo | null
 ): ColumnDef<FieldNestedResponseSchema>[] => [
     {
         id: "select",
@@ -108,7 +136,7 @@ export const getRenterFieldColumns = (
             const index = row.index;
             const { pageIndex, pageSize } = table.getState().pagination;
             return (
-                <div className="text-center">
+                <div className="text-center text-xs text-muted-foreground tabular-nums">
                     {pageIndex * pageSize + index + 1}
                 </div>
             );
@@ -121,11 +149,24 @@ export const getRenterFieldColumns = (
         header: ({ column }) => (
             <SortableHeader column={column} title="Nama Lapangan" />
         ),
+        cell: ({ row }) => (
+            <Link
+                href={`/renter/fields/${row.original.id}?fromVenue=${venueId}`}
+                className="font-medium text-foreground hover:text-primary transition-colors"
+            >
+                {row.original.name}
+            </Link>
+        ),
     },
     {
         accessorKey: "sportTypeName",
         header: ({ column }) => (
             <SortableHeader column={column} title="Cabang Olahraga" />
+        ),
+        cell: ({ row }) => (
+            <span className="text-muted-foreground">
+                {row.original.sportTypeName || "-"}
+            </span>
         ),
     },
     {
@@ -140,11 +181,38 @@ export const getRenterFieldColumns = (
         cell: ({ row }) => {
             const amount = parseFloat(row.getValue("pricePerHour"));
             return (
-                <div className="text-right font-medium tabular-nums">
+                <div className="text-right font-semibold text-foreground tabular-nums">
                     {formatPrice(amount)}
                 </div>
             );
         },
+    },
+    {
+        id: "refundPolicy",
+        header: () => <div className="text-center">Kebijakan Refund</div>,
+        cell: ({ row }) => (
+            <div className="flex justify-center">
+                <TableFieldRefundCell
+                    field={row.original}
+                    fallbackVenuePolicy={venuePolicy}
+                />
+            </div>
+        ),
+        enableSorting: false,
+    },
+    {
+        id: "isClosed",
+        header: () => <div className="text-center">Ketersediaan</div>,
+        cell: ({ row }) => (
+            <div className="flex justify-center">
+                <TableFieldClosureSwitch
+                    fieldId={row.original.id}
+                    fieldName={row.original.name}
+                    isClosed={row.original.isClosed ?? false}
+                />
+            </div>
+        ),
+        enableSorting: false,
     },
     {
         accessorKey: "status",
@@ -162,7 +230,7 @@ export const getRenterFieldColumns = (
                 : { label: "-", tone: "neutral" as const };
             return (
                 <div className="flex justify-center">
-                    <StatusBadge label={meta.label} tone={meta.tone} />
+                    <StatusBadge label={meta.label} tone={meta.tone} dot />
                 </div>
             );
         },
@@ -172,7 +240,11 @@ export const getRenterFieldColumns = (
         header: () => <div className="text-center">Aksi</div>,
         cell: ({ row }) => (
             <div className="flex justify-center">
-                <ActionsCell field={row.original} venueId={venueId} />
+                <ActionsCell
+                    field={row.original}
+                    venueId={venueId}
+                    venuePolicy={venuePolicy}
+                />
             </div>
         ),
     },

@@ -1,7 +1,10 @@
 "use client";
 
 import { ColumnDef } from "@tanstack/react-table";
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal, Trophy } from "lucide-react";
+import { useState } from "react";
+import Image from "next/image";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SortableHeader } from "@/components/shared/DataTable";
 import {
@@ -21,43 +24,60 @@ import {
     APPROVAL_STATUS_META,
     StatusBadge,
 } from "@/components/shared/StatusBadge";
+import {
+    QuickFieldRefundDialog,
+    TableFieldClosureSwitch,
+    TableFieldRefundCell,
+} from "@/components/shared/fields/TableFieldQuickControls";
 
 /**
- * Component for rendering action buttons (Edit, Delete) for a field row.
+ * Component for rendering action buttons (Edit, Refund Quick-Edit, Delete) for a field row.
  */
 const ActionsCell = ({ field }: { field: FieldResponseSchema }) => {
     const { mutate: deleteField } = useDeleteField();
+    const [refundOpen, setRefundOpen] = useState(false);
 
     return (
-        <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="h-8 w-8 p-0">
-                    <span className="sr-only">Buka menu aksi</span>
-                    <MoreHorizontal className="h-4 w-4" />
-                </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Aksi</DropdownMenuLabel>
-                <DropdownMenuItem asChild>
-                    <Link href={`/renter/fields/${field.id}`}>
-                        Edit Detail
-                    </Link>
-                </DropdownMenuItem>
-                <ConfirmationDialog
-                    trigger={
-                        <DropdownMenuItem
-                            className="text-destructive"
-                            onSelect={(e) => e.preventDefault()}
-                        >
-                            Hapus
-                        </DropdownMenuItem>
-                    }
-                    title="Apakah Anda yakin?"
-                    description={`Tindakan ini akan menghapus lapangan "${field.name}" secara permanen.`}
-                    onConfirm={() => deleteField(field.id)}
-                />
-            </DropdownMenuContent>
-        </DropdownMenu>
+        <>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" className="h-8 w-8 p-0">
+                        <span className="sr-only">Buka menu aksi</span>
+                        <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>Aksi</DropdownMenuLabel>
+                    <DropdownMenuItem asChild>
+                        <Link href={`/renter/fields/${field.id}`}>
+                            Edit Detail
+                        </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onSelect={() => setRefundOpen(true)}>
+                        Atur Kebijakan Refund
+                    </DropdownMenuItem>
+                    <ConfirmationDialog
+                        trigger={
+                            <DropdownMenuItem
+                                className="text-destructive"
+                                onSelect={(e) => e.preventDefault()}
+                            >
+                                Hapus
+                            </DropdownMenuItem>
+                        }
+                        title="Apakah Anda yakin?"
+                        description={`Tindakan ini akan menghapus lapangan "${field.name}" secara permanen.`}
+                        onConfirm={() => deleteField(field.id)}
+                    />
+                </DropdownMenuContent>
+            </DropdownMenu>
+
+            <QuickFieldRefundDialog
+                field={field}
+                open={refundOpen}
+                onOpenChange={setRefundOpen}
+            />
+        </>
     );
 };
 
@@ -98,7 +118,7 @@ export const renterAllFieldColumns: ColumnDef<FieldResponseSchema>[] = [
             const index = row.index;
             const { pageIndex, pageSize } = table.getState().pagination;
             return (
-                <div className="text-center">
+                <div className="text-center text-xs text-muted-foreground tabular-nums">
                     {pageIndex * pageSize + index + 1}
                 </div>
             );
@@ -111,17 +131,56 @@ export const renterAllFieldColumns: ColumnDef<FieldResponseSchema>[] = [
         header: ({ column }) => (
             <SortableHeader column={column} title="Nama Lapangan" />
         ),
+        cell: ({ row }) => {
+            const photoUrl = row.original.photos?.[0]?.url;
+            return (
+                <Link
+                    href={`/renter/fields/${row.original.id}`}
+                    className="group/name flex items-center gap-3 min-w-0"
+                >
+                    <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded-lg border border-border/60 bg-muted/60 flex items-center justify-center">
+                        {photoUrl ? (
+                            <Image
+                                src={photoUrl}
+                                alt={row.original.name}
+                                fill
+                                sizes="36px"
+                                className="object-cover"
+                            />
+                        ) : (
+                            <Trophy className="h-4 w-4 text-muted-foreground/60" />
+                        )}
+                    </div>
+                    <span className="font-medium text-foreground truncate max-w-[220px] group-hover/name:text-primary transition-colors">
+                        {row.original.name}
+                    </span>
+                </Link>
+            );
+        },
     },
     {
         accessorKey: "sportType.name",
         header: ({ column }) => (
             <SortableHeader column={column} title="Cabang Olahraga" />
         ),
+        cell: ({ row }) => (
+            <Badge
+                variant="secondary"
+                className="font-normal text-xs rounded-md bg-muted/70 text-foreground/85"
+            >
+                {row.original.sportType?.name || "-"}
+            </Badge>
+        ),
     },
     {
         accessorKey: "venue.name",
         header: ({ column }) => (
             <SortableHeader column={column} title="Tempat Olahraga" />
+        ),
+        cell: ({ row }) => (
+            <span className="text-muted-foreground truncate block max-w-[200px]">
+                {row.original.venue?.name || "-"}
+            </span>
         ),
     },
     {
@@ -136,11 +195,21 @@ export const renterAllFieldColumns: ColumnDef<FieldResponseSchema>[] = [
         cell: ({ row }) => {
             const amount = parseFloat(row.getValue("pricePerHour"));
             return (
-                <div className="text-right font-medium tabular-nums">
+                <div className="text-right font-semibold text-foreground tabular-nums">
                     {formatPrice(amount)}
                 </div>
             );
         },
+    },
+    {
+        id: "refundPolicy",
+        header: () => <div className="text-center">Kebijakan Refund</div>,
+        cell: ({ row }) => (
+            <div className="flex justify-center">
+                <TableFieldRefundCell field={row.original} />
+            </div>
+        ),
+        enableSorting: false,
     },
     {
         accessorKey: "isClosed",
@@ -151,17 +220,15 @@ export const renterAllFieldColumns: ColumnDef<FieldResponseSchema>[] = [
                 align="center"
             />
         ),
-        cell: ({ row }) => {
-            const isClosed = row.getValue("isClosed");
-            return (
-                <div className="flex justify-center">
-                    <StatusBadge
-                        label={isClosed ? "Tutup" : "Buka"}
-                        tone={isClosed ? "destructive" : "success"}
-                    />
-                </div>
-            );
-        },
+        cell: ({ row }) => (
+            <div className="flex justify-center">
+                <TableFieldClosureSwitch
+                    fieldId={row.original.id}
+                    fieldName={row.original.name}
+                    isClosed={row.original.isClosed}
+                />
+            </div>
+        ),
     },
     {
         accessorKey: "status",
@@ -177,7 +244,7 @@ export const renterAllFieldColumns: ColumnDef<FieldResponseSchema>[] = [
             };
             return (
                 <div className="flex justify-center">
-                    <StatusBadge label={meta.label} tone={meta.tone} />
+                    <StatusBadge label={meta.label} tone={meta.tone} dot />
                 </div>
             );
         },

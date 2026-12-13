@@ -211,13 +211,111 @@ export async function seedSimulation(scale: Scale = "LARGE") {
         },
     ];
 
-    const photos = [
+    const venuePhotoPool = [
         "https://images.unsplash.com/photo-1577223625816-7546f13df25d?q=80&w=1000&auto=format&fit=crop",
         "https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?q=80&w=1000&auto=format&fit=crop",
         "https://images.unsplash.com/photo-1529900748604-07564a03e7a6?q=80&w=1000&auto=format&fit=crop",
         "https://images.unsplash.com/photo-1574629810360-7efbbe195018?q=80&w=1000&auto=format&fit=crop",
-        "https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?q=80&w=1000&auto=format&fit=crop",
+        "https://images.unsplash.com/photo-1575361204480-aadea25e6e68?q=80&w=1000&auto=format&fit=crop",
+        "https://images.unsplash.com/photo-1517649763962-0c623066013b?q=80&w=1000&auto=format&fit=crop",
+        "https://images.unsplash.com/photo-1504450874802-0ba2bcd9b5ae?q=80&w=1000&auto=format&fit=crop",
+        "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1000&auto=format&fit=crop",
+        "https://images.unsplash.com/photo-1546519638-68e109498ee3?q=80&w=1000&auto=format&fit=crop",
+        "https://images.unsplash.com/photo-1626224583764-847890e045b5?q=80&w=1000&auto=format&fit=crop",
     ];
+
+    const sportPhotoPools: Record<string, string[]> = {
+        futsal: [
+            "https://images.unsplash.com/photo-1577223625816-7546f13df25d?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1574629810360-7efbbe195018?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1529900748604-07564a03e7a6?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1575361204480-aadea25e6e68?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1518604666860-9ed391f76460?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1551958219-acbc608c6377?q=80&w=1000&auto=format&fit=crop",
+        ],
+        "mini soccer": [
+            "https://images.unsplash.com/photo-1529900748604-07564a03e7a6?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1575361204480-aadea25e6e68?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1574629810360-7efbbe195018?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1431324155629-1a6deb1dec8d?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1577223625816-7546f13df25d?q=80&w=1000&auto=format&fit=crop",
+        ],
+        badminton: [
+            "https://images.unsplash.com/photo-1626224583764-847890e045b5?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1613918431703-aa50889e3be9?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1521537634581-0dced2fee2ef?q=80&w=1000&auto=format&fit=crop",
+        ],
+        basketball: [
+            "https://images.unsplash.com/photo-1546519638-68e109498ee3?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1504450874802-0ba2bcd9b5ae?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1519861531473-9200262188bf?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1515523110800-9415d13b84a8?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1505666287802-931dc83948e9?q=80&w=1000&auto=format&fit=crop",
+        ],
+        tennis: [
+            "https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1554068865-24cecd4e34b8?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1622279457486-62dcc4a431d6?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1535131749006-b7f58c99034b?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1587174486073-ae5e5cff23aa?q=80&w=1000&auto=format&fit=crop",
+        ],
+        volleyball: [
+            "https://images.unsplash.com/photo-1612872087720-bb876e2e67d1?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1592656094267-764a45160876?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1517649763962-0c623066013b?q=80&w=1000&auto=format&fit=crop",
+        ],
+        "table tennis": [
+            "https://images.unsplash.com/photo-1534158914592-062992fbe900?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1609710228159-0fa9bd7c0827?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1593341646782-e0b495cffd32?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?q=80&w=1000&auto=format&fit=crop",
+        ],
+        swimming: [
+            "https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1519315901367-f34ff9154487?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1530549387789-4c1017266635?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1560090995-01632a28895b?q=80&w=1000&auto=format&fit=crop",
+        ],
+        gym: [
+            "https://images.unsplash.com/photo-1534438327276-14e5300c3a48?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1571902943202-507ec2618e8f?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1540497077202-7c8a3999166f?q=80&w=1000&auto=format&fit=crop",
+        ],
+        squash: [
+            "https://images.unsplash.com/photo-1554068865-24cecd4e34b8?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?q=80&w=1000&auto=format&fit=crop",
+            "https://images.unsplash.com/photo-1626224583764-847890e045b5?q=80&w=1000&auto=format&fit=crop",
+        ],
+    };
+
+    const pickUniquePhotos = (pool: string[], count: number): string[] => {
+        const shuffled = [...pool].sort(() => Math.random() - 0.5);
+        return shuffled.slice(0, Math.min(count, shuffled.length));
+    };
+
+    const getFieldPhotosForSport = (sportName: string, count: number) => {
+        const key = sportName.toLowerCase();
+        const matchedKey = Object.keys(sportPhotoPools).find((k) =>
+            key.includes(k)
+        );
+        const pool = matchedKey ? sportPhotoPools[matchedKey] : venuePhotoPool;
+        return pickUniquePhotos(pool, count).map((url, idx) => ({
+            url,
+            isFeatured: idx === 0,
+        }));
+    };
+
+    const getVenuePhotos = (count: number) =>
+        pickUniquePhotos(venuePhotoPool, count).map((url, idx) => ({
+            url,
+            isFeatured: idx === 0,
+        }));
 
     const bankOptions = [
         { bank: "BCA", prefix: "8290" },
@@ -480,6 +578,8 @@ export async function seedSimulation(scale: Scale = "LARGE") {
                 "Pusat olahraga modern buka hingga tengah malam (24:00) dengan lapangan futsal sintetis, mini soccer outdoor, dan badminton VIP.",
             renterId: demoRenter.id,
             status: "APPROVED",
+            isRefundable: true,
+            refundDeadlineHours: 24,
             schedules: {
                 create: [0, 1, 2, 3, 4, 5, 6].map((day) => ({
                     dayOfWeek: day,
@@ -490,10 +590,7 @@ export async function seedSimulation(scale: Scale = "LARGE") {
                 })),
             },
             photos: {
-                create: [
-                    { url: photos[0], isFeatured: true },
-                    { url: photos[1], isFeatured: false },
-                ],
+                create: getVenuePhotos(4),
             },
         },
     });
@@ -511,6 +608,8 @@ export async function seedSimulation(scale: Scale = "LARGE") {
             description: "Cabang baru dekat kampus Unhas dalam tahap verifikasi.",
             renterId: demoRenter.id,
             status: "PENDING",
+            isRefundable: true,
+            refundDeadlineHours: 12,
             schedules: {
                 create: [1, 2, 3, 4, 5, 6].map((day) => ({
                     dayOfWeek: day,
@@ -520,7 +619,7 @@ export async function seedSimulation(scale: Scale = "LARGE") {
                     closeTime: minutesToPrismaTime(1320),
                 })),
             },
-            photos: { create: [{ url: photos[2], isFeatured: true }] },
+            photos: { create: getVenuePhotos(3) },
         },
     });
     totalVenues++;
@@ -565,7 +664,10 @@ export async function seedSimulation(scale: Scale = "LARGE") {
             pricePerHour: 100000,
             sportTypeId: futsalSport.id,
             status: "APPROVED",
-            photos: { create: [{ url: photos[0], isFeatured: true }] },
+            // Inherit Venue default policy (Refundable H-24 jam)
+            isRefundable: null,
+            refundDeadlineHours: null,
+            photos: { create: getFieldPhotosForSport("futsal", 4) },
             pricingRules: { create: demoFieldFutsalRules },
         },
     });
@@ -581,7 +683,10 @@ export async function seedSimulation(scale: Scale = "LARGE") {
             pricePerHour: 250000,
             sportTypeId: miniSoccerSport.id,
             status: "APPROVED",
-            photos: { create: [{ url: photos[2], isFeatured: true }] },
+            // Override Venue: Refundable H-48 jam (2 hari sebelum main)
+            isRefundable: true,
+            refundDeadlineHours: 48,
+            photos: { create: getFieldPhotosForSport("mini soccer", 4) },
             schedules: {
                 create: [0, 1, 2, 3, 4, 5, 6].map((day) => ({
                     dayOfWeek: day,
@@ -605,7 +710,10 @@ export async function seedSimulation(scale: Scale = "LARGE") {
             pricePerHour: 80000,
             sportTypeId: badmintonSport.id,
             status: "APPROVED",
-            photos: { create: [{ url: photos[4], isFeatured: true }] },
+            // Override Venue: Non-Refundable untuk pembatalan oleh pelanggan
+            isRefundable: false,
+            refundDeadlineHours: null,
+            photos: { create: getFieldPhotosForSport("badminton", 3) },
             schedules: {
                 create: [0, 1, 2, 3, 4, 5, 6].map((day) => ({
                     dayOfWeek: day,
@@ -684,6 +792,8 @@ export async function seedSimulation(scale: Scale = "LARGE") {
         cancelledById?: string;
         cancelledByRole?: UserRole;
         cancellationReason?: string;
+        isRefundableSnapshot?: boolean;
+        refundDeadlineHoursSnapshot?: number | null;
         refund?: {
             status: RefundStatus;
             bankName?: string;
@@ -734,6 +844,11 @@ export async function seedSimulation(scale: Scale = "LARGE") {
                 cancelledById: opts.cancelledById ?? null,
                 cancelledByRole: opts.cancelledByRole ?? null,
                 cancellationReason: opts.cancellationReason ?? null,
+                isRefundableSnapshot: opts.isRefundableSnapshot ?? true,
+                refundDeadlineHoursSnapshot:
+                    opts.isRefundableSnapshot === false
+                        ? null
+                        : (opts.refundDeadlineHoursSnapshot ?? 24),
                 createdAt,
                 payment: {
                     create: {
@@ -796,7 +911,7 @@ export async function seedSimulation(scale: Scale = "LARGE") {
         paymentStatus: "PAID",
     });
 
-    // 2) Upcoming 23:00-24:00 midnight closing slot
+    // 2) Upcoming 23:00-24:00 midnight closing slot (Ikut Venue: Refundable H-24j)
     await createCuratedBooking({
         fieldId: demoField1.id,
         basePrice: 100000,
@@ -806,6 +921,50 @@ export async function seedSimulation(scale: Scale = "LARGE") {
         durationHours: 1,
         status: "CONFIRMED",
         paymentStatus: "PAID",
+        isRefundableSnapshot: true,
+        refundDeadlineHoursSnapshot: 24,
+    });
+
+    // 2b) Upcoming CONFIRMED on Non-Refundable Field (demoField3) -> cancel disabled, reschedule allowed
+    await createCuratedBooking({
+        fieldId: demoField3.id,
+        basePrice: 80000,
+        rules: [],
+        daysOffset: 5,
+        startMinute: 1140, // 19:00 - 20:00
+        durationHours: 1,
+        status: "CONFIRMED",
+        paymentStatus: "PAID",
+        isRefundableSnapshot: false,
+        refundDeadlineHoursSnapshot: null,
+    });
+
+    // 2c) Upcoming CONFIRMED on H-48j Field (demoField2) within refund window (H+6)
+    await createCuratedBooking({
+        fieldId: demoField2.id,
+        basePrice: 250000,
+        rules: [],
+        daysOffset: 6,
+        startMinute: 900, // 15:00 - 17:00
+        durationHours: 2,
+        status: "CONFIRMED",
+        paymentStatus: "PAID",
+        isRefundableSnapshot: true,
+        refundDeadlineHoursSnapshot: 48,
+    });
+
+    // 2d) Upcoming CONFIRMED on H-48j Field (demoField2) past refund deadline (H+1 < 48j)
+    await createCuratedBooking({
+        fieldId: demoField2.id,
+        basePrice: 250000,
+        rules: [],
+        daysOffset: 2,
+        startMinute: 540, // 09:00 - 10:00 (< 48 jam dari sekarang)
+        durationHours: 1,
+        status: "CONFIRMED",
+        paymentStatus: "PAID",
+        isRefundableSnapshot: true,
+        refundDeadlineHoursSnapshot: 48,
     });
 
     // 3) Upcoming CONFIRMED with PENDING RescheduleRequest
@@ -850,7 +1009,7 @@ export async function seedSimulation(scale: Scale = "LARGE") {
     });
     totalReschedules++;
 
-    // 4) Upcoming CONFIRMED with APPROVED RescheduleRequest (rescheduleCount = 1)
+    // 4) Upcoming CONFIRMED with APPROVED RescheduleRequest (rescheduleCount = 1, Non-Refundable field)
     const bApprovedReschedule = await createCuratedBooking({
         fieldId: demoField3.id,
         basePrice: 80000,
@@ -862,6 +1021,8 @@ export async function seedSimulation(scale: Scale = "LARGE") {
         paymentStatus: "PAID",
         rescheduleCount: 1,
         lastRescheduledAt: new Date(Date.now() - 12 * 60 * 60 * 1000),
+        isRefundableSnapshot: false,
+        refundDeadlineHoursSnapshot: null,
     });
     await prisma.rescheduleRequest.create({
         data: {
@@ -972,8 +1133,35 @@ export async function seedSimulation(scale: Scale = "LARGE") {
         cancelledByRole: "RENTER",
         cancellationReason:
             "Lapangan outdoor harus dilakukan perbaikan drainase darurat besok.",
+        isRefundableSnapshot: true,
+        refundDeadlineHoursSnapshot: 48,
         refund: {
             status: "PENDING",
+        },
+    });
+
+    // 8b) Cancelled by RENTER on Non-Refundable field (demoField3) -> still gets 100% refund!
+    await createCuratedBooking({
+        fieldId: demoField3.id,
+        basePrice: 80000,
+        rules: [],
+        daysOffset: 3,
+        startMinute: 1200, // 20:00
+        durationHours: 1,
+        status: "CANCELLED",
+        paymentStatus: "PAID",
+        cancelledAt: new Date(Date.now() - 3 * 60 * 60 * 1000),
+        cancelledById: demoRenter.id,
+        cancelledByRole: "RENTER",
+        cancellationReason:
+            "AC ruangan badminton mengalami gangguan teknis sehingga sesi dibatalkan oleh pengelola.",
+        isRefundableSnapshot: false,
+        refundDeadlineHoursSnapshot: null,
+        refund: {
+            status: "PENDING",
+            bankName: "DANA",
+            accountNumber: "081234567890",
+            accountHolderName: "Andi Pratama",
         },
     });
 
@@ -1125,6 +1313,10 @@ export async function seedSimulation(scale: Scale = "LARGE") {
                     ? [0, 1, 2, 3, 4, 5, 6]
                     : [1, 2, 3, 4, 5, 6]; // Some venues closed Sunday
 
+            // Varied Venue Refund Policy: ~75% Refundable (6/12/24/48/72 jam), ~25% Non-Refundable
+            const venueIsRefundable = Math.random() < 0.75;
+            const venueRefundDeadlineHours = pickRandom([6, 12, 24, 24, 48, 72]);
+
             const venue = await prisma.venue.create({
                 data: {
                     name: venueName,
@@ -1136,6 +1328,8 @@ export async function seedSimulation(scale: Scale = "LARGE") {
                     description: `Pusat fasilitas olahraga terpadu di kawasan ${district}, ${cityObj.name}. Menyediakan lapangan berkualitas standar turnamen dengan pencahayaan malam yang terang, fasilitas parkir luas, ruang ganti bersih, dan kantin.`,
                     renterId: renter.id,
                     status,
+                    isRefundable: venueIsRefundable,
+                    refundDeadlineHours: venueRefundDeadlineHours,
                     createdAt: venueCreatedAt,
                     rejectionReason:
                         status === "REJECTED"
@@ -1151,10 +1345,7 @@ export async function seedSimulation(scale: Scale = "LARGE") {
                         })),
                     },
                     photos: {
-                        create: [
-                            { url: pickRandom(photos), isFeatured: true },
-                            { url: pickRandom(photos), isFeatured: false },
-                        ],
+                        create: getVenuePhotos(randomInt(3, 4)),
                     },
                 },
             });
@@ -1221,6 +1412,32 @@ export async function seedSimulation(scale: Scale = "LARGE") {
                     }
                 }
 
+                // Varied Field Refund Policy Override:
+                // ~65% inherit Venue (null/null), ~20% custom Refundable, ~15% custom Non-Refundable
+                const refundOverrideRoll = Math.random();
+                let fieldIsRefundable: boolean | null = null;
+                let fieldRefundDeadlineHours: number | null = null;
+                if (refundOverrideRoll >= 0.65 && refundOverrideRoll < 0.85) {
+                    fieldIsRefundable = true;
+                    const altHours = [6, 12, 24, 48, 72].filter(
+                        (h) => h !== venueRefundDeadlineHours
+                    );
+                    fieldRefundDeadlineHours = pickRandom(
+                        altHours.length > 0 ? altHours : [24]
+                    );
+                } else if (refundOverrideRoll >= 0.85) {
+                    fieldIsRefundable = false;
+                    fieldRefundDeadlineHours = null;
+                }
+
+                const effRefundable =
+                    fieldIsRefundable === null
+                        ? venueIsRefundable
+                        : fieldIsRefundable;
+                const effRefundDeadlineHours = effRefundable
+                    ? (fieldRefundDeadlineHours ?? venueRefundDeadlineHours)
+                    : null;
+
                 const field = await prisma.field.create({
                     data: {
                         venueId: venue.id,
@@ -1230,11 +1447,14 @@ export async function seedSimulation(scale: Scale = "LARGE") {
                         sportTypeId: sport.id,
                         status: "APPROVED",
                         isClosed: Math.random() < 0.02,
+                        isRefundable: fieldIsRefundable,
+                        refundDeadlineHours: fieldRefundDeadlineHours,
                         createdAt: fieldCreatedAt,
                         photos: {
-                            create: [
-                                { url: pickRandom(photos), isFeatured: true },
-                            ],
+                            create: getFieldPhotosForSport(
+                                sport.name,
+                                randomInt(2, 4)
+                            ),
                         },
                         ...(hasFieldOverride
                             ? {
@@ -1405,13 +1625,24 @@ export async function seedSimulation(scale: Scale = "LARGE") {
                             pStatus = "PAID";
                         } else if (r < 0.91) {
                             // Paid booking cancelled with refund (mostly PROCESSED)
+                            // If field is Non-Refundable, only RENTER can cancel a paid booking
                             bStatus = "CANCELLED";
                             pStatus = "PAID";
-                            const byRenter = Math.random() < 0.35;
+                            const byRenter = !effRefundable
+                                ? true
+                                : Math.random() < 0.35;
                             cancelledByRole = byRenter ? "RENTER" : "USER";
                             cancelledById = byRenter ? renter.id : customer.id;
+                            const leadHoursForCancel = Math.max(
+                                48,
+                                (effRefundDeadlineHours ?? 24) + 6
+                            );
                             cancelledAt = new Date(
-                                bookingDate.getTime() - 2 * 24 * 60 * 60 * 1000
+                                combineWibTimestamp(
+                                    bookingDate,
+                                    startMinute
+                                ).getTime() -
+                                    leadHoursForCancel * 60 * 60 * 1000
                             );
                             cancellationReason = byRenter
                                 ? pickRandom(renterCancelReasons)
@@ -1520,9 +1751,12 @@ export async function seedSimulation(scale: Scale = "LARGE") {
                             pStatus = "PENDING";
                         } else {
                             // Future cancelled booking awaiting refund
+                            // If field is Non-Refundable, only RENTER can cancel a paid booking
                             bStatus = "CANCELLED";
                             pStatus = "PAID";
-                            const byRenter = Math.random() < 0.3;
+                            const byRenter = !effRefundable
+                                ? true
+                                : Math.random() < 0.3;
                             cancelledByRole = byRenter ? "RENTER" : "USER";
                             cancelledById = byRenter ? renter.id : customer.id;
                             cancelledAt = new Date(
@@ -1575,6 +1809,8 @@ export async function seedSimulation(scale: Scale = "LARGE") {
                             : {}),
                         cancelledByRole,
                         cancellationReason,
+                        isRefundableSnapshot: effRefundable,
+                        refundDeadlineHoursSnapshot: effRefundDeadlineHours,
                         createdAt: effectiveCreatedAt,
                         payment: {
                             create: {

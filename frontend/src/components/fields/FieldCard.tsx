@@ -1,13 +1,12 @@
 "use client";
 
-import { useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, MapPin, Star, Trophy } from "lucide-react";
+import { ArrowRight, MapPin, RotateCcw, Star, Trophy } from "lucide-react";
 import { FieldResponseSchema } from "@fieldmax/shared";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ImagePlaceholder } from "@/components/shared/ImagePlaceholder";
+import { CardImageCarousel } from "@/components/shared/CardImageCarousel";
+import { resolveFieldRefundPolicy } from "@/lib/refundPolicy";
 import { formatPrice } from "@/lib/utils";
 
 interface FieldCardProps {
@@ -16,7 +15,7 @@ interface FieldCardProps {
 }
 
 export function FieldCard({ field, priority = false }: FieldCardProps) {
-    const [imageError, setImageError] = useState(false);
+    const refundPolicy = resolveFieldRefundPolicy(field);
 
     return (
         <Link
@@ -24,38 +23,37 @@ export function FieldCard({ field, priority = false }: FieldCardProps) {
             className="block h-full cursor-pointer group rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
             <Card className="h-full flex flex-col p-0 overflow-hidden rounded-2xl border-border/70 bg-card hover:border-primary/50 transition-all duration-200 hover:shadow-md">
-                <div className="aspect-[4/3] w-full bg-muted relative overflow-hidden">
-                    {field.photos && field.photos.length > 0 && !imageError ? (
-                        <Image
-                            src={field.photos[0].url}
-                            alt={field.name}
-                            fill
-                            priority={priority}
-                            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                            className="object-cover transition-transform duration-500 group-hover:scale-105"
-                            onError={() => setImageError(true)}
-                        />
-                    ) : (
-                        <ImagePlaceholder
-                            variant="pattern"
-                            icon={<Trophy className="h-8 w-8 opacity-20" />}
-                        />
-                    )}
+                <div className="relative">
+                    <CardImageCarousel
+                        photos={field.photos}
+                        alt={field.name}
+                        priority={priority}
+                        placeholderIcon={
+                            <Trophy className="h-8 w-8 opacity-20" />
+                        }
+                    />
 
-                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/35 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200" />
-
-                    <div className="absolute top-3 left-3 z-10">
+                    <div className="absolute top-3 left-3 z-10 pointer-events-none">
                         <Badge className="bg-background/90 text-foreground border border-border/50 shadow-xs backdrop-blur-sm text-[11px] font-medium">
                             {field.sportType?.name || "Olahraga"}
                         </Badge>
                     </div>
 
-                    {field.isClosed && (
-                        <div className="absolute top-3 right-3 z-10">
+                    {field.isClosed ? (
+                        <div className="absolute top-3 right-3 z-10 pointer-events-none">
                             <Badge variant="destructive" className="text-[11px]">
                                 Tutup
                             </Badge>
                         </div>
+                    ) : (
+                        refundPolicy.isRefundable && (
+                            <div className="absolute top-3 right-3 z-10 pointer-events-none">
+                                <Badge className="bg-background/90 text-foreground border border-border/50 shadow-xs backdrop-blur-sm text-[11px] font-medium gap-1">
+                                    <RotateCcw className="h-3 w-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                    Bisa Refund
+                                </Badge>
+                            </div>
+                        )
                     )}
                 </div>
 

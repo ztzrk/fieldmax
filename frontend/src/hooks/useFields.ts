@@ -2,6 +2,7 @@ import {
     CreateFieldBlock,
     FieldFormSchema,
     FieldPricingRuleInput,
+    UpdateField,
     UpsertFieldSchedules,
     fieldDetailResponseSchema,
     fieldsPaginatedResponseSchema,
@@ -220,7 +221,7 @@ export function useCreateField() {
 export function useUpdateField(fieldId: string) {
     const queryClient = useQueryClient();
     return useMutation({
-        mutationFn: (data: FieldFormSchema) =>
+        mutationFn: (data: UpdateField | FieldFormSchema) =>
             FieldService.update(fieldId, data),
         onSuccess: () => {
             toast.success("Lapangan berhasil diperbarui!");
@@ -228,6 +229,7 @@ export function useUpdateField(fieldId: string) {
             queryClient.invalidateQueries({
                 queryKey: queryKeys.fields.detail(fieldId),
             });
+            queryClient.invalidateQueries({ queryKey: queryKeys.venues._def });
         },
         onError: (error: AxiosError<BackendErrorResponse>) => {
             let errorMessage = "Gagal memperbarui lapangan.";
@@ -473,6 +475,9 @@ export function useToggleFieldClosure(fieldId: string) {
             });
             queryClient.invalidateQueries({
                 queryKey: queryKeys.fields._def,
+            });
+            queryClient.invalidateQueries({
+                queryKey: queryKeys.venues._def,
             });
         },
     });

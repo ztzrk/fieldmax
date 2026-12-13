@@ -9,10 +9,15 @@ import { InputField } from "@/components/shared/form/InputField";
 import { TextareaField } from "@/components/shared/form/TextareaField";
 import { ComboboxField } from "@/components/shared/form/ComboboxField";
 import { fieldFormSchema, FieldFormSchema } from "@/lib/schema/field.schema";
+import { FieldRefundPolicySection } from "@/components/shared/RefundPolicyFields";
 import { Loader2, Save } from "lucide-react";
 
 interface FieldFormProps {
     initialData?: Partial<FieldFormSchema>;
+    venuePolicy?: {
+        isRefundable?: boolean;
+        refundDeadlineHours?: number;
+    } | null;
     onSubmit: (values: FieldFormSchema) => void;
     isPending: boolean;
 }
@@ -25,6 +30,7 @@ interface FieldFormProps {
  */
 export function FieldForm({
     initialData,
+    venuePolicy,
     onSubmit,
     isPending,
 }: FieldFormProps) {
@@ -39,11 +45,15 @@ export function FieldForm({
 
     const form = useForm<FieldFormSchema>({
         resolver: zodResolver(fieldFormSchema),
-        defaultValues: initialData || {
-            name: "",
-            pricePerHour: 0,
-            sportTypeId: "",
-            description: "",
+        defaultValues: {
+            name: initialData?.name || "",
+            venueId: initialData?.venueId || "",
+            pricePerHour: initialData?.pricePerHour ?? 0,
+            sportTypeId: initialData?.sportTypeId || "",
+            description: initialData?.description ?? "",
+            isClosed: initialData?.isClosed,
+            isRefundable: initialData?.isRefundable ?? null,
+            refundDeadlineHours: initialData?.refundDeadlineHours ?? null,
         },
     });
 
@@ -107,6 +117,7 @@ export function FieldForm({
                     placeholder="Ceritakan keunggulan, jenis lantai, ukuran lapangan, atau fasilitas tambahan..."
                     className="min-h-[110px] resize-none"
                 />
+                <FieldRefundPolicySection venuePolicy={venuePolicy} />
                 <div className="flex justify-end pt-2">
                     <Button
                         type="submit"

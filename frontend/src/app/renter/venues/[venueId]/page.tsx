@@ -306,7 +306,14 @@ export default function EditVenuePage() {
                                     </CardDescription>
                                 </div>
                                 {venue.status === "APPROVED" ? (
-                                    <CreateFieldButton venueId={venueId} />
+                                    <CreateFieldButton
+                                        venueId={venueId}
+                                        venuePolicy={{
+                                            isRefundable: venue.isRefundable,
+                                            refundDeadlineHours:
+                                                venue.refundDeadlineHours,
+                                        }}
+                                    />
                                 ) : (
                                     <p className="text-xs sm:text-sm text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 rounded-lg px-3 py-2">
                                         Tempat olahraga harus disetujui admin
@@ -318,7 +325,12 @@ export default function EditVenuePage() {
                         </CardHeader>
                         <CardContent className="pt-6">
                             <DataTable
-                                columns={getRenterFieldColumns(venueId)}
+                                columns={getRenterFieldColumns(venueId, {
+                                    name: venue.name,
+                                    isRefundable: venue.isRefundable,
+                                    refundDeadlineHours:
+                                        venue.refundDeadlineHours,
+                                })}
                                 data={paginatedFields}
                                 onDeleteSelected={handleDeleteSelected}
                                 pageCount={pageCount}

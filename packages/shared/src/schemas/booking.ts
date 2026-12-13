@@ -263,6 +263,8 @@ export const bookingResponseSchema = z.object({
     cancelledById: z.string().uuid().nullable().optional(),
     cancelledByRole: z.enum(["USER", "RENTER", "ADMIN"]).nullable().optional(),
     cancellationReason: z.string().nullable().optional(),
+    isRefundableSnapshot: z.boolean().optional(),
+    refundDeadlineHoursSnapshot: z.number().int().nullable().optional(),
     refund: bookingRefundResponseSchema.nullable().optional(),
     rescheduleRequests: z.array(rescheduleRequestResponseSchema).optional(),
     snapToken: z.string().nullable().optional(),

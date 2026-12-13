@@ -8,7 +8,6 @@ import { FullScreenLoader } from "@/components/FullScreenLoader";
 import { DataTable } from "@/components/shared/DataTable";
 import { DataTableFacetedFilter } from "@/components/shared/DataTableFacetedFilter";
 import { AdminPageWrapper } from "@/components/shared/pages/AdminPageWrapper";
-import { Card, CardContent } from "@/components/ui/card";
 import { renterAllFieldColumns } from "./columns";
 import {
     AVAILABILITY_OPTIONS,
@@ -78,59 +77,49 @@ function RenterFieldsContent() {
             title="Lapangan Saya"
             subtitle="Lihat dan kelola seluruh lapangan Anda di semua tempat olahraga."
         >
-            <Card className="rounded-xl border-border/60 shadow-sm">
-                <CardContent className="p-6">
-                    <DataTable
-                        columns={renterAllFieldColumns}
-                        data={data.data}
-                        onDeleteSelected={handleDeleteSelected}
-                        pageCount={data.meta.totalPages}
-                        pagination={pagination}
-                        onPaginationChange={setPagination}
-                        onSearch={setSearchInput}
-                        searchValue={searchInput}
-                        searchPlaceholder="Cari nama lapangan atau tempat..."
-                        sorting={sorting}
-                        onSortingChange={setSorting}
-                        isFetching={isFetching && !isLoading}
-                        hasActiveFilters={hasActiveFilters}
-                        activeFilterChips={chips}
-                        onResetFilters={resetAll}
-                        columnLabels={FIELD_COLUMN_LABELS}
-                        filters={
-                            <>
-                                <DataTableFacetedFilter
-                                    title="Status"
-                                    options={FIELD_STATUS_OPTIONS}
-                                    values={filters.status}
-                                    onChange={(vals) =>
-                                        setFilter("status", vals)
-                                    }
-                                />
-                                <DataTableFacetedFilter
-                                    title="Ketersediaan"
-                                    options={AVAILABILITY_OPTIONS}
-                                    values={filters.isClosed}
-                                    onChange={(vals) =>
-                                        setFilter("isClosed", vals)
-                                    }
-                                />
-                                <DataTableFacetedFilter
-                                    title="Olahraga"
-                                    options={sportOptions}
-                                    values={filters.sportTypeId}
-                                    onChange={(vals) =>
-                                        setFilter("sportTypeId", vals)
-                                    }
-                                    searchable
-                                    searchPlaceholder="Cari cabang olahraga..."
-                                    emptyText="Olahraga tidak ditemukan."
-                                />
-                            </>
-                        }
-                    />
-                </CardContent>
-            </Card>
+            <DataTable
+                columns={renterAllFieldColumns}
+                data={data.data}
+                onDeleteSelected={handleDeleteSelected}
+                pageCount={data.meta.totalPages}
+                pagination={pagination}
+                onPaginationChange={setPagination}
+                onSearch={setSearchInput}
+                searchValue={searchInput}
+                searchPlaceholder="Cari nama lapangan atau tempat..."
+                sorting={sorting}
+                onSortingChange={setSorting}
+                isFetching={isFetching && !isLoading}
+                hasActiveFilters={hasActiveFilters}
+                activeFilterChips={chips}
+                onResetFilters={resetAll}
+                columnLabels={FIELD_COLUMN_LABELS}
+                filters={
+                    <>
+                        <DataTableFacetedFilter
+                            title="Status"
+                            options={FIELD_STATUS_OPTIONS}
+                            values={filters.status}
+                            onChange={(vals) => setFilter("status", vals)}
+                        />
+                        <DataTableFacetedFilter
+                            title="Ketersediaan"
+                            options={AVAILABILITY_OPTIONS}
+                            values={filters.isClosed}
+                            onChange={(vals) => setFilter("isClosed", vals)}
+                        />
+                        <DataTableFacetedFilter
+                            title="Olahraga"
+                            options={sportOptions}
+                            values={filters.sportTypeId}
+                            onChange={(vals) => setFilter("sportTypeId", vals)}
+                            searchable
+                            searchPlaceholder="Cari cabang olahraga..."
+                            emptyText="Olahraga tidak ditemukan."
+                        />
+                    </>
+                }
+            />
         </AdminPageWrapper>
     );
 }

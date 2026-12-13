@@ -19,10 +19,12 @@ import {
 import {
     calculateSlotPricing,
     combineBookingDateAndTime,
+    DEFAULT_REFUND_DEADLINE_HOURS,
     formatPrismaTimeHM,
     getMinutesFromTimeDate,
     MAX_RESCHEDULES_PER_BOOKING,
     MIN_RESCHEDULE_LEAD_HOURS,
+    resolveEffectiveRefundPolicy,
     validateBookingSlot,
 } from "../utils/bookingSchedule";
 import {
@@ -321,6 +323,8 @@ export class BookingsService {
             duration
         );
 
+        const refundPolicy = resolveEffectiveRefundPolicy(field, field.venue);
+
         // 4. Create booking inside a lean, Serializable transaction to guarantee no double-booking
         let newBooking;
         try {
@@ -375,6 +379,11 @@ export class BookingsService {
                             totalPrice,
                             priceBreakdown:
                                 breakdown as unknown as Prisma.InputJsonValue,
+                            isRefundableSnapshot: refundPolicy.isRefundable,
+                            refundDeadlineHoursSnapshot:
+                                refundPolicy.isRefundable
+                                    ? refundPolicy.refundDeadlineHours
+                                    : null,
                             status: "PENDING",
                         },
                         include: {
@@ -649,10 +658,19 @@ export class BookingsService {
         const trimmedReason = payload?.reason?.trim() || null;
 
         if (user?.role === "USER") {
-            const minLeadMs = MIN_RESCHEDULE_LEAD_HOURS * 60 * 60 * 1000;
+            if (!booking.isRefundableSnapshot) {
+                throw new ValidationError(
+                    "Lapangan ini menerapkan kebijakan tidak dapat direfund (Non-Refundable). Pemesanan yang sudah lunas tidak dapat dibatalkan."
+                );
+            }
+
+            const deadlineHours =
+                booking.refundDeadlineHoursSnapshot ??
+                DEFAULT_REFUND_DEADLINE_HOURS;
+            const minLeadMs = deadlineHours * 60 * 60 * 1000;
             if (startDateTime.getTime() - now.getTime() < minLeadMs) {
                 throw new ValidationError(
-                    `Pembatalan pemesanan yang sudah lunas hanya dapat dilakukan paling lambat ${MIN_RESCHEDULE_LEAD_HOURS} jam sebelum jadwal bermain.`
+                    `Pembatalan pemesanan yang sudah lunas hanya dapat dilakukan paling lambat ${deadlineHours} jam sebelum jadwal bermain.`
                 );
             }
 

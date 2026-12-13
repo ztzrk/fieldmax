@@ -8,6 +8,7 @@ import { addDays, format } from "date-fns";
 import { id as idLocale } from "date-fns/locale";
 import { cn, formatPrice } from "@/lib/utils";
 import { useFieldAvailabilityMeta } from "@/hooks/useBookings";
+import { RefundPolicyBadge } from "@/components/shared/RefundPolicyFields";
 
 interface FieldBookingSidebarProps {
     fieldId: string;
@@ -18,6 +19,8 @@ interface FieldBookingSidebarProps {
     todayScheduleText?: string | null;
     isClosed: boolean;
     isRoleRestricted?: boolean;
+    isRefundable?: boolean;
+    refundDeadlineHours?: number;
     onBook: (initialDate?: string, initialTime?: string) => void;
 }
 
@@ -37,6 +40,8 @@ export function FieldBookingSidebar({
     todayScheduleText,
     isClosed,
     isRoleRestricted = false,
+    isRefundable = true,
+    refundDeadlineHours = 24,
     onBook,
 }: FieldBookingSidebarProps) {
     const [now] = useState(() => new Date());
@@ -90,6 +95,12 @@ export function FieldBookingSidebar({
                                     {formatPrice(effectiveMaxPrice)} / jam
                                 </p>
                             )}
+                            <div className="pt-1.5">
+                                <RefundPolicyBadge
+                                    isRefundable={isRefundable}
+                                    deadlineHours={refundDeadlineHours}
+                                />
+                            </div>
                         </div>
 
                         {isClosed ? (

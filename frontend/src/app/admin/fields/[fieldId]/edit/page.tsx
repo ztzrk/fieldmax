@@ -86,7 +86,11 @@ export default function EditFieldPage() {
                         <CardContent>
                             <FieldForm
                                 key={field.id}
-                                initialData={field}
+                                initialData={{
+                                    ...field,
+                                    venueId: field.venue.id,
+                                }}
+                                venuePolicy={field.venue}
                                 onSubmit={handleFormSubmit}
                                 isPending={isPending}
                             />

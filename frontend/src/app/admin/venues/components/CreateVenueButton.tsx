@@ -38,7 +38,7 @@ export function CreateVenueButton() {
             <DialogTrigger asChild>
                 <Button>Tambah Tempat Olahraga</Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>Tambah Tempat Olahraga Baru</DialogTitle>
                 </DialogHeader>

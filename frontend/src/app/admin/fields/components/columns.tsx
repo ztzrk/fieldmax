@@ -21,6 +21,8 @@ import {
     APPROVAL_STATUS_META,
     StatusBadge,
 } from "@/components/shared/StatusBadge";
+import { RefundPolicyBadge } from "@/components/shared/RefundPolicyFields";
+import { resolveFieldRefundPolicy } from "@/lib/refundPolicy";
 
 /**
  * Component for rendering action buttons (Edit, Delete) for a field row.
@@ -140,6 +142,25 @@ export const columns: ColumnDef<FieldResponseSchema>[] = [
                 </div>
             );
         },
+    },
+    {
+        id: "refundPolicy",
+        header: () => <div className="text-center">Kebijakan Refund</div>,
+        cell: ({ row }) => {
+            const policy = resolveFieldRefundPolicy(row.original);
+            return (
+                <div className="flex justify-center">
+                    <RefundPolicyBadge
+                        isRefundable={policy.isRefundable}
+                        deadlineHours={policy.refundDeadlineHours}
+                        source={policy.source}
+                        showSource
+                        compact
+                    />
+                </div>
+            );
+        },
+        enableSorting: false,
     },
     {
         accessorKey: "isClosed",

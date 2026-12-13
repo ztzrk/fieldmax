@@ -90,9 +90,11 @@ model Venue {
   postalCode      String?            @map("postal_code")
   description     String?
   createdAt       DateTime           @default(now()) @map("created_at")
-  status          VerificationStatus @default(DRAFT)
-  rejectionReason String?            @map("rejection_reason")
-  fields          Field[]
+  status              VerificationStatus @default(DRAFT)
+  rejectionReason     String?            @map("rejection_reason")
+  isRefundable        Boolean            @default(true) @map("is_refundable")
+  refundDeadlineHours Int                @default(24) @map("refund_deadline_hours")
+  fields              Field[]
   schedules       VenueSchedule[]
   photos          VenuePhoto[]
   renter          User               @relation(fields: [renterId], references: [id], onDelete: Cascade)
@@ -136,9 +138,11 @@ model Field {
   createdAt       DateTime           @default(now()) @map("created_at")
   status          VerificationStatus @default(PENDING)
   name            String
-  isClosed        Boolean            @default(false) @map("is_closed")
-  rejectionReason String?            @map("rejection_reason")
-  bookings        Booking[]
+  isClosed            Boolean            @default(false) @map("is_closed")
+  rejectionReason     String?            @map("rejection_reason")
+  isRefundable        Boolean?           @map("is_refundable")
+  refundDeadlineHours Int?               @map("refund_deadline_hours")
+  bookings            Booking[]
   photos          FieldPhoto[]
   schedules       FieldSchedule[]
   blocks          FieldBlock[]
@@ -242,9 +246,11 @@ model Booking {
   lastRescheduledAt  DateTime?           @map("last_rescheduled_at")
   cancelledAt        DateTime?           @map("cancelled_at")
   cancelledById      String?             @map("cancelled_by_id")
-  cancelledByRole    UserRole?           @map("cancelled_by_role")
-  cancellationReason String?             @map("cancellation_reason")
-  createdAt          DateTime            @default(now()) @map("created_at")
+  cancelledByRole             UserRole?           @map("cancelled_by_role")
+  cancellationReason          String?             @map("cancellation_reason")
+  isRefundableSnapshot        Boolean             @default(true) @map("is_refundable_snapshot")
+  refundDeadlineHoursSnapshot Int?                @default(24) @map("refund_deadline_hours_snapshot")
+  createdAt                   DateTime            @default(now()) @map("created_at")
   field              Field               @relation(fields: [fieldId], references: [id])
   user               User                @relation(fields: [userId], references: [id])
   cancelledBy        User?               @relation("BookingCanceller", fields: [cancelledById], references: [id])

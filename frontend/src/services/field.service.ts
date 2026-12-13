@@ -4,6 +4,7 @@ import {
     FieldFormSchema,
     FieldPricingRuleInput,
     FieldQuerySchema,
+    UpdateField,
     UpsertFieldSchedules,
 } from "@fieldmax/shared";
 
@@ -31,7 +32,7 @@ const FieldService = {
         });
         return response.data;
     },
-    update: async (id: string, data: FieldFormSchema) => {
+    update: async (id: string, data: UpdateField | FieldFormSchema) => {
         const response = await api.put(`/fields/${id}`, data);
         return response.data;
     },

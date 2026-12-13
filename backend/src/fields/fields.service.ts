@@ -22,7 +22,9 @@ import {
     hhmmToMinutes,
     minutesToHHMM,
     minutesToPrismaTime,
+    normalizeFieldRefundPolicyInput,
     resolveEffectiveDaySchedule,
+    resolveEffectiveRefundPolicy,
 } from "../utils/bookingSchedule";
 
 export class FieldsService {
@@ -118,6 +120,8 @@ export class FieldsService {
                     isClosed: true,
                     pricePerHour: true,
                     status: true,
+                    isRefundable: true,
+                    refundDeadlineHours: true,
                     sportType: {
                         select: {
                             id: true,
@@ -127,10 +131,13 @@ export class FieldsService {
                     venue: {
                         select: {
                             name: true,
+                            isRefundable: true,
+                            refundDeadlineHours: true,
                         },
                     },
                     photos: {
-                        take: 1,
+                        take: 6,
+                        orderBy: [{ isFeatured: "desc" }, { createdAt: "asc" }],
                         select: {
                             url: true,
                         },
@@ -155,8 +162,12 @@ export class FieldsService {
 
         const fieldsWithRating = fields.map((field) => {
             const stats = aggregations.find((a) => a.fieldId === field.id);
+            const policy = resolveEffectiveRefundPolicy(field, field.venue);
             return {
                 ...field,
+                effectiveIsRefundable: policy.isRefundable,
+                effectiveRefundDeadlineHours: policy.refundDeadlineHours,
+                refundPolicySource: policy.source,
                 rating: stats?._avg?.rating || 0,
                 reviewCount: stats?._count?.rating || 0,
             };
@@ -235,6 +246,8 @@ export class FieldsService {
                     isClosed: true,
                     pricePerHour: true,
                     status: true,
+                    isRefundable: true,
+                    refundDeadlineHours: true,
                     sportType: {
                         select: {
                             id: true,
@@ -244,10 +257,13 @@ export class FieldsService {
                     venue: {
                         select: {
                             name: true,
+                            isRefundable: true,
+                            refundDeadlineHours: true,
                         },
                     },
                     photos: {
-                        take: 1,
+                        take: 6,
+                        orderBy: [{ isFeatured: "desc" }, { createdAt: "asc" }],
                         select: {
                             url: true,
                         },
@@ -260,10 +276,20 @@ export class FieldsService {
             await prisma.field.count({ where: whereCondition }),
         ];
 
+        const fieldsWithPolicy = fields.map((field) => {
+            const policy = resolveEffectiveRefundPolicy(field, field.venue);
+            return {
+                ...field,
+                effectiveIsRefundable: policy.isRefundable,
+                effectiveRefundDeadlineHours: policy.refundDeadlineHours,
+                refundPolicySource: policy.source,
+            };
+        });
+
         const totalPages = Math.ceil(total / limitNum);
 
         return {
-            data: fields,
+            data: fieldsWithPolicy,
             meta: {
                 total,
                 page: pageNum,
@@ -369,8 +395,13 @@ export class FieldsService {
             ratingCounts[String(group.rating)] = countObj?.rating ?? 0;
         }
 
+        const policy = resolveEffectiveRefundPolicy(field, field.venue);
+
         const response = {
             ...field,
+            effectiveIsRefundable: policy.isRefundable,
+            effectiveRefundDeadlineHours: policy.refundDeadlineHours,
+            refundPolicySource: policy.source,
             rating: rating._avg.rating || 0,
             reviewCount: rating._count.rating || 0,
             ratingCounts,
@@ -403,7 +434,17 @@ export class FieldsService {
             throw new ForbiddenError("Forbidden: You do not own this venue.");
         }
 
-        return prisma.field.create({ data: data });
+        const normalizedRefund = normalizeFieldRefundPolicyInput({
+            isRefundable: data.isRefundable,
+            refundDeadlineHours: data.refundDeadlineHours,
+        });
+
+        return prisma.field.create({
+            data: {
+                ...data,
+                ...normalizedRefund,
+            },
+        });
     }
 
     public async update(fieldId: string, data: UpdateField, user: User) {
@@ -420,9 +461,17 @@ export class FieldsService {
             throw new ForbiddenError("Forbidden: You do not own this field.");
         }
 
+        const normalizedRefund = normalizeFieldRefundPolicyInput({
+            isRefundable: data.isRefundable,
+            refundDeadlineHours: data.refundDeadlineHours,
+        });
+
         return prisma.field.update({
             where: { id: fieldId },
-            data: data,
+            data: {
+                ...data,
+                ...normalizedRefund,
+            },
         });
     }
 

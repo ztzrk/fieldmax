@@ -35,7 +35,7 @@ export function CreateVenueWizard() {
             <DialogTrigger asChild>
                 <Button>Tambah Tempat Olahraga Baru</Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-2xl">
+            <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>Tambah Tempat Olahraga Baru</DialogTitle>
                 </DialogHeader>

@@ -27,6 +27,7 @@ import {
 } from "./components/FieldSchedulePricing";
 import { FieldRatingSummary } from "./components/FieldRatingSummary";
 import { FieldBookingSidebar } from "./components/FieldBookingSidebar";
+import { resolveFieldRefundPolicy } from "@/lib/refundPolicy";
 
 /**
  * FieldDetailPage Component
@@ -383,6 +384,12 @@ export default function FieldDetailPage() {
                         isRoleRestricted={Boolean(
                             user && user.role !== "USER"
                         )}
+                        isRefundable={
+                            resolveFieldRefundPolicy(field).isRefundable
+                        }
+                        refundDeadlineHours={
+                            resolveFieldRefundPolicy(field).refundDeadlineHours
+                        }
                         onBook={handleBook}
                     />
                 </div>
@@ -393,6 +400,10 @@ export default function FieldDetailPage() {
                 fieldName={field.name}
                 venueName={field.venue.name}
                 pricePerHour={field.pricePerHour}
+                isRefundable={resolveFieldRefundPolicy(field).isRefundable}
+                refundDeadlineHours={
+                    resolveFieldRefundPolicy(field).refundDeadlineHours
+                }
                 isOpen={isBookingModalOpen}
                 onClose={() => setIsBookingModalOpen(false)}
                 initialDate={prefillDate}

@@ -58,6 +58,13 @@ export const createVenueSchema = z.object({
     postalCode: z.string().optional().nullable(),
     description: z.string().optional().nullable(),
     renterId: z.string().uuid("Invalid renter ID"),
+    isRefundable: z.boolean().optional(),
+    refundDeadlineHours: z.coerce
+        .number()
+        .int("Batas waktu refund harus berupa bilangan bulat")
+        .min(1, "Batas waktu refund minimal 1 jam")
+        .max(720, "Batas waktu refund maksimal 720 jam (30 hari)")
+        .optional(),
     schedules: z.array(venueScheduleSchema).optional(),
 });
 
@@ -74,6 +81,13 @@ export const updateVenueSchema = z.object({
     province: z.string().optional().nullable(),
     postalCode: z.string().optional().nullable(),
     description: z.string().optional().nullable(),
+    isRefundable: z.boolean().optional(),
+    refundDeadlineHours: z.coerce
+        .number()
+        .int("Batas waktu refund harus berupa bilangan bulat")
+        .min(1, "Batas waktu refund minimal 1 jam")
+        .max(720, "Batas waktu refund maksimal 720 jam (30 hari)")
+        .optional(),
     schedules: z.array(venueScheduleSchema).optional(),
 });
 
@@ -114,6 +128,8 @@ export const venueResponseSchema = z.object({
     description: z.string().nullable().optional(),
     status: z.enum(["DRAFT", "PENDING", "APPROVED", "REJECTED"]),
     rejectionReason: z.string().nullable().optional(),
+    isRefundable: z.boolean().optional(),
+    refundDeadlineHours: z.number().int().optional(),
     createdAt: z.union([z.string(), z.date()]),
     renterId: z.string().uuid(),
     renter: z.object({
@@ -141,8 +157,14 @@ export const fieldNestedResponseSchema = z.object({
     id: z.string(),
     name: z.string(),
     pricePerHour: z.number().optional(),
+    isClosed: z.boolean().optional(),
     status: z.enum(["PENDING", "APPROVED", "REJECTED"]).optional(),
     sportTypeName: z.string().optional(),
+    isRefundable: z.boolean().nullable().optional(),
+    refundDeadlineHours: z.number().int().nullable().optional(),
+    effectiveIsRefundable: z.boolean().optional(),
+    effectiveRefundDeadlineHours: z.number().int().optional(),
+    refundPolicySource: z.enum(["FIELD", "VENUE"]).optional(),
     photos: z.array(z.object({ url: z.string() })).optional(),
 });
 
@@ -161,6 +183,8 @@ export const venueDetailResponseSchema = z.object({
     description: z.string().nullable().optional(),
     status: z.enum(["DRAFT", "PENDING", "APPROVED", "REJECTED"]),
     rejectionReason: z.string().nullable().optional(),
+    isRefundable: z.boolean().optional(),
+    refundDeadlineHours: z.number().int().optional(),
     renterId: z.string().uuid().optional(),
     renter: z
         .object({
@@ -207,6 +231,8 @@ export const venuePublicSchema = z.object({
     city: z.string().nullable().optional(),
     district: z.string().nullable().optional(),
     description: z.string().nullable().optional(),
+    isRefundable: z.boolean().optional(),
+    refundDeadlineHours: z.number().int().optional(),
     renter: z.object({
         fullName: z.string(),
         email: z.string().email(),

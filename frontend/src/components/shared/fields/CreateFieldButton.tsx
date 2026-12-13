@@ -15,6 +15,10 @@ import { FieldFormSchema } from "@/lib/schema/field.schema";
 
 interface CreateFieldButtonProps {
     venueId: string;
+    venuePolicy?: {
+        isRefundable?: boolean;
+        refundDeadlineHours?: number;
+    } | null;
 }
 
 /**
@@ -23,7 +27,10 @@ interface CreateFieldButtonProps {
  * Button that triggers a modal dialog for creating a new field.
  * Reuse FieldForm for the creation logic.
  */
-export function CreateFieldButton({ venueId }: CreateFieldButtonProps) {
+export function CreateFieldButton({
+    venueId,
+    venuePolicy,
+}: CreateFieldButtonProps) {
     const [isOpen, setIsOpen] = useState(false);
     const { mutate: createField, isPending } = useCreateField();
 
@@ -43,11 +50,16 @@ export function CreateFieldButton({ venueId }: CreateFieldButtonProps) {
             <DialogTrigger asChild>
                 <Button>Tambah Lapangan</Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
                 <DialogHeader>
                     <DialogTitle>Tambah Lapangan Baru</DialogTitle>
                 </DialogHeader>
-                <FieldForm onSubmit={handleSubmit} isPending={isPending} />
+                <FieldForm
+                    initialData={{ venueId }}
+                    venuePolicy={venuePolicy}
+                    onSubmit={handleSubmit}
+                    isPending={isPending}
+                />
             </DialogContent>
         </Dialog>
     );

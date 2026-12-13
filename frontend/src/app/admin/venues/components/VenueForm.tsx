@@ -14,6 +14,7 @@ import { InputField } from "@/components/shared/form/InputField";
 import { TextareaField } from "@/components/shared/form/TextareaField";
 import { useAuth } from "@/context/AuthContext";
 import { VenueScheduleForm } from "./VenueScheduleForm";
+import { VenueRefundPolicySection } from "@/components/shared/RefundPolicyFields";
 import { ComboboxField } from "@/components/shared/form/ComboboxField";
 import { useMemo, useState } from "react";
 import { useGetRenters } from "@/hooks/useUsers";
@@ -113,6 +114,8 @@ export function VenueForm({
             renterId:
                 initialData?.renterId || (isRenter && user ? user.id : ""),
             description: initialData?.description || "",
+            isRefundable: initialData?.isRefundable ?? true,
+            refundDeadlineHours: initialData?.refundDeadlineHours ?? 24,
             schedules: formattedSchedules,
         },
     });
@@ -184,6 +187,7 @@ export function VenueForm({
                         onSearchChange={setRenterSearch}
                     />
                 )}
+                <VenueRefundPolicySection />
                 <VenueScheduleForm />
                 <Button type="submit" disabled={isPending} className="w-full">
                     {isPending ? "Menyimpan..." : "Simpan"}

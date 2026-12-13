@@ -10,7 +10,6 @@ import { useGetAllVenues, useDeleteMultipleVenues } from "@/hooks/useVenues";
 import { useTableQueryState } from "@/hooks/useTableQueryState";
 import { FullScreenLoader } from "@/components/FullScreenLoader";
 import { AdminPageWrapper } from "@/components/shared/pages/AdminPageWrapper";
-import { Card, CardContent } from "@/components/ui/card";
 import {
     VENUE_COLUMN_LABELS,
     VENUE_STATUS_OPTIONS,
@@ -65,36 +64,32 @@ function RenterVenuesContent() {
             subtitle="Kelola seluruh tempat olahraga dan lapangan Anda."
             actions={<CreateVenueWizard />}
         >
-            <Card className="rounded-xl border-border/50 shadow-sm">
-                <CardContent className="p-6">
-                    <DataTable
-                        columns={columns}
-                        data={(data?.data || []) as VenueResponseSchema[]}
-                        onDeleteSelected={handleDeleteSelected}
-                        pageCount={pageCount}
-                        pagination={pagination}
-                        onPaginationChange={setPagination}
-                        onSearch={setSearchInput}
-                        searchValue={searchInput}
-                        searchPlaceholder="Cari nama, alamat, atau kota..."
-                        sorting={sorting}
-                        onSortingChange={setSorting}
-                        isFetching={isFetching && !isLoading}
-                        hasActiveFilters={hasActiveFilters}
-                        activeFilterChips={chips}
-                        onResetFilters={resetAll}
-                        columnLabels={VENUE_COLUMN_LABELS}
-                        filters={
-                            <DataTableFacetedFilter
-                                title="Status"
-                                options={VENUE_STATUS_OPTIONS}
-                                values={filters.status}
-                                onChange={(vals) => setFilter("status", vals)}
-                            />
-                        }
+            <DataTable
+                columns={columns}
+                data={(data?.data || []) as VenueResponseSchema[]}
+                onDeleteSelected={handleDeleteSelected}
+                pageCount={pageCount}
+                pagination={pagination}
+                onPaginationChange={setPagination}
+                onSearch={setSearchInput}
+                searchValue={searchInput}
+                searchPlaceholder="Cari nama, alamat, atau kota..."
+                sorting={sorting}
+                onSortingChange={setSorting}
+                isFetching={isFetching && !isLoading}
+                hasActiveFilters={hasActiveFilters}
+                activeFilterChips={chips}
+                onResetFilters={resetAll}
+                columnLabels={VENUE_COLUMN_LABELS}
+                filters={
+                    <DataTableFacetedFilter
+                        title="Status"
+                        options={VENUE_STATUS_OPTIONS}
+                        values={filters.status}
+                        onChange={(vals) => setFilter("status", vals)}
                     />
-                </CardContent>
-            </Card>
+                }
+            />
         </AdminPageWrapper>
     );
 }

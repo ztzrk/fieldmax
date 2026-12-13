@@ -72,6 +72,11 @@ import {
     AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { FullScreenLoader } from "@/components/FullScreenLoader";
+import { RefundPolicyBadge } from "@/components/shared/RefundPolicyFields";
+import {
+    DEFAULT_REFUND_DEADLINE_HOURS,
+    formatRefundDeadlineHours,
+} from "@/lib/refundPolicy";
 
 /**
  * BookingDetailPage Component
@@ -339,6 +344,25 @@ export default function BookingDetailPage({
         rescheduleCount < 1 &&
         !pendingReschedule &&
         hoursUntilStart >= 24;
+    const isRefundableSnapshot = booking.isRefundableSnapshot ?? true;
+    const refundDeadlineHoursSnapshot =
+        booking.refundDeadlineHoursSnapshot ?? DEFAULT_REFUND_DEADLINE_HOURS;
+    const canPaidCancel =
+        isConfirmedPaidNotCheckedIn &&
+        isRefundableSnapshot &&
+        hoursUntilStart >= refundDeadlineHoursSnapshot;
+    const refundDeadlineDate = new Date(
+        startDateTimeWib.getTime() -
+            refundDeadlineHoursSnapshot * 60 * 60 * 1000
+    );
+    const formattedRefundDeadline = refundDeadlineDate.toLocaleString("id-ID", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone: "Asia/Jakarta",
+    });
 
     return (
         <div className="min-h-screen bg-background py-8 sm:py-10">
@@ -493,21 +517,44 @@ export default function BookingDetailPage({
                                     </Button>
                                 )}
 
-                                {isConfirmedPaidNotCheckedIn &&
-                                    hoursUntilStart >= 24 && (
-                                        <Button
-                                            variant="outline"
-                                            onClick={() =>
-                                                setPaidCancelOpen(true)
-                                            }
-                                            className="w-full sm:w-auto rounded-xl gap-2 hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:hover:bg-red-950/30"
-                                        >
-                                            <XCircle className="h-4 w-4" />
-                                            Batalkan &amp; Refund
-                                        </Button>
-                                    )}
+                                {canPaidCancel && (
+                                    <Button
+                                        variant="outline"
+                                        onClick={() =>
+                                            setPaidCancelOpen(true)
+                                        }
+                                        className="w-full sm:w-auto rounded-xl gap-2 hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:hover:bg-red-950/30"
+                                    >
+                                        <XCircle className="h-4 w-4" />
+                                        Batalkan &amp; Refund
+                                    </Button>
+                                )}
                             </div>
                         </div>
+
+                        {/* Refund Policy Snapshot Banner */}
+                        {booking.status !== "CANCELLED" && (
+                            <div className="bg-card rounded-2xl border border-border/60 shadow-sm px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div className="space-y-1">
+                                    <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                                        Kebijakan Refund Tiket Ini
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">
+                                        {isRefundableSnapshot
+                                            ? hoursUntilStart >=
+                                              refundDeadlineHoursSnapshot
+                                                ? `Batas pengajuan pembatalan & refund 100%: ${formattedRefundDeadline} WIB.`
+                                                : `Batas waktu refund (${formattedRefundDeadline} WIB) telah terlewat.`
+                                            : "Pemesanan ini bersifat Non-Refundable sesuai kebijakan saat transaksi. Jika berhalangan, Anda tetap dapat mengajukan ubah jadwal bila memenuhi syarat."}
+                                    </p>
+                                </div>
+                                <RefundPolicyBadge
+                                    isRefundable={isRefundableSnapshot}
+                                    deadlineHours={refundDeadlineHoursSnapshot}
+                                    className="shrink-0"
+                                />
+                            </div>
+                        )}
 
                         {/* Cancellation & Refund Tracking Card */}
                         {booking.status === "CANCELLED" && (
@@ -1335,8 +1382,11 @@ export default function BookingDetailPage({
                             Anda berhak atas pengembalian dana penuh (100%
                             sebesar{" "}
                             <strong>{formatPrice(booking.totalPrice)}</strong>)
-                            karena pembatalan dilakukan minimal 24 jam sebelum
-                            jadwal bermain.
+                            karena pembatalan dilakukan minimal{" "}
+                            {formatRefundDeadlineHours(
+                                refundDeadlineHoursSnapshot
+                            )}{" "}
+                            sebelum jadwal bermain.
                         </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4">

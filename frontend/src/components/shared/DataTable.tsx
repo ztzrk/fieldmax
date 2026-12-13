@@ -42,9 +42,11 @@ import {
     ChevronRight,
     ChevronsLeft,
     ChevronsRight,
+    Inbox,
     Loader2,
     RotateCcw,
     Search,
+    Trash2,
     X,
 } from "lucide-react";
 
@@ -81,10 +83,12 @@ export function SortableHeader<TData, TValue>({
                 size="sm"
                 onClick={() => column.toggleSorting(sorted === "asc")}
                 className={cn(
-                    "h-8 px-2 font-medium hover:bg-muted/60",
+                    "group h-8 px-2 text-xs font-medium tracking-wide rounded-md hover:bg-muted/70",
                     align === "left" && "-ml-2",
                     align === "right" && "-mr-2",
-                    sorted ? "text-foreground" : "text-muted-foreground"
+                    sorted
+                        ? "text-foreground font-semibold"
+                        : "text-muted-foreground hover:text-foreground"
                 )}
             >
                 <span>{title}</span>
@@ -93,7 +97,7 @@ export function SortableHeader<TData, TValue>({
                 ) : sorted === "desc" ? (
                     <ArrowDown className="ml-1.5 h-3.5 w-3.5 text-primary" />
                 ) : (
-                    <ArrowUpDown className="ml-1.5 h-3.5 w-3.5 opacity-60" />
+                    <ArrowUpDown className="ml-1.5 h-3.5 w-3.5 opacity-30 transition-opacity group-hover:opacity-80" />
                 )}
             </Button>
         </div>
@@ -202,17 +206,20 @@ export function DataTable<TData, TValue>({
         Boolean(onResetFilters) &&
         (effectiveHasActiveFilters || Boolean(searchValue));
 
+    const selectedCount = table.getFilteredSelectedRowModel().rows.length;
+
     return (
-        <div className="w-full min-w-0">
-            <div className="flex flex-col gap-3 pb-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="w-full min-w-0 space-y-3.5">
+            {/* Toolbar */}
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex flex-1 flex-wrap items-center gap-2">
                     {onSearch && (
                         <div className="relative w-full sm:w-64 lg:w-72">
-                            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground/80" />
                             <Input
                                 placeholder={searchPlaceholder}
                                 aria-label={searchPlaceholder}
-                                className="h-9 pl-9 pr-8"
+                                className="h-9 rounded-lg border-border/80 bg-background pl-9 pr-8 text-sm shadow-none transition-colors focus-visible:border-primary/60"
                                 value={searchValue ?? ""}
                                 onChange={(event) => onSearch(event.target.value)}
                             />
@@ -239,7 +246,7 @@ export function DataTable<TData, TValue>({
                             variant="ghost"
                             size="sm"
                             onClick={onResetFilters}
-                            className="h-9 gap-1.5 text-muted-foreground hover:text-foreground"
+                            className="h-9 gap-1.5 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground"
                         >
                             <RotateCcw className="h-3.5 w-3.5" />
                             Reset
@@ -249,25 +256,10 @@ export function DataTable<TData, TValue>({
 
                 <div className="flex items-center justify-end gap-2">
                     {isFetching && (
-                        <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            Memperbarui...
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-muted/60 px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                            <Loader2 className="h-3 w-3 animate-spin text-primary" />
+                            Memperbarui
                         </span>
-                    )}
-                    {onDeleteSelected && Object.keys(rowSelection).length > 0 && (
-                        <ConfirmationDialog
-                            trigger={
-                                <Button variant="destructive" size="sm">
-                                    Hapus {Object.keys(rowSelection).length}{" "}
-                                    dipilih
-                                </Button>
-                            }
-                            title={`Yakin ingin menghapus ${
-                                Object.keys(rowSelection).length
-                            } item?`}
-                            description="Tindakan ini tidak dapat dibatalkan."
-                            onConfirm={handleDelete}
-                        />
                     )}
                     {showViewOptions && (
                         <DataTableViewOptions
@@ -277,13 +269,15 @@ export function DataTable<TData, TValue>({
                     )}
                 </div>
             </div>
+
+            {/* Active Filter Chips */}
             {activeFilterChips.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 pb-3">
+                <div className="flex flex-wrap items-center gap-1.5">
                     {activeFilterChips.map((chip) => (
                         <Badge
                             key={chip.key}
                             variant="secondary"
-                            className="h-7 gap-1.5 rounded-md pl-2.5 pr-1.5 font-normal"
+                            className="h-7 gap-1.5 rounded-md border border-border/60 bg-muted/50 pl-2.5 pr-1.5 text-xs font-normal"
                         >
                             <span className="text-muted-foreground">
                                 {chip.label}:
@@ -303,12 +297,55 @@ export function DataTable<TData, TValue>({
                     ))}
                 </div>
             )}
+
+            {/* Contextual Bulk Selection Bar */}
+            {onDeleteSelected && selectedCount > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/[0.04] px-3.5 py-2.5">
+                    <div className="flex items-center gap-2.5 text-xs sm:text-sm">
+                        <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-primary px-1.5 text-xs font-semibold text-primary-foreground tabular-nums">
+                            {selectedCount}
+                        </span>
+                        <span className="font-medium text-foreground">
+                            baris dipilih
+                        </span>
+                        <button
+                            type="button"
+                            onClick={() => table.resetRowSelection()}
+                            className="text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                        >
+                            Batalkan pilihan
+                        </button>
+                    </div>
+                    <ConfirmationDialog
+                        trigger={
+                            <Button
+                                variant="destructive"
+                                size="sm"
+                                className="h-8 gap-1.5 rounded-lg text-xs"
+                            >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                Hapus {selectedCount} dipilih
+                            </Button>
+                        }
+                        title={`Yakin ingin menghapus ${selectedCount} item?`}
+                        description="Tindakan ini tidak dapat dibatalkan."
+                        onConfirm={handleDelete}
+                    />
+                </div>
+            )}
+
+            {/* Table Container */}
             <div
                 className={cn(
-                    "rounded-md border overflow-x-auto w-full max-w-[calc(100vw-4rem)] md:max-w-full transition-opacity duration-150",
-                    isFetching && "opacity-65 pointer-events-none"
+                    "relative rounded-xl border border-border/70 bg-card overflow-hidden w-full max-w-[calc(100vw-4rem)] md:max-w-full transition-opacity duration-150",
+                    isFetching && "opacity-75"
                 )}
             >
+                {isFetching && (
+                    <div className="absolute inset-x-0 top-0 z-10 h-0.5 bg-primary/20 overflow-hidden">
+                        <div className="h-full w-1/3 bg-primary animate-pulse motion-reduce:animate-none" />
+                    </div>
+                )}
                 <Table>
                     <TableHeader>
                         {table.getHeaderGroups().map((headerGroup) => (
@@ -364,24 +401,34 @@ export function DataTable<TData, TValue>({
                                 </TableRow>
                             ))
                         ) : (
-                            <TableRow>
+                            <TableRow className="hover:bg-transparent">
                                 <TableCell
                                     colSpan={columns.length}
-                                    className="h-32 text-center"
+                                    className="h-44 text-center"
                                 >
-                                    <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">
-                                        <p className="text-sm">
-                                            {hasActiveFilters || searchValue
-                                                ? "Tidak ada data yang cocok dengan pencarian atau filter Anda."
-                                                : "Belum ada data."}
-                                        </p>
+                                    <div className="flex flex-col items-center justify-center gap-2.5 py-4">
+                                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted/70 text-muted-foreground">
+                                            <Inbox className="h-5 w-5" />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <p className="text-sm font-medium text-foreground">
+                                                {hasActiveFilters || searchValue
+                                                    ? "Data tidak ditemukan"
+                                                    : "Belum ada data"}
+                                            </p>
+                                            <p className="text-xs text-muted-foreground max-w-xs mx-auto">
+                                                {hasActiveFilters || searchValue
+                                                    ? "Coba ubah kata kunci pencarian atau hapus filter yang aktif."
+                                                    : "Data akan muncul di sini setelah tersedia."}
+                                            </p>
+                                        </div>
                                         {showResetButton && (
                                             <Button
                                                 type="button"
                                                 variant="outline"
                                                 size="sm"
                                                 onClick={onResetFilters}
-                                                className="h-8 gap-1.5"
+                                                className="mt-1 h-8 gap-1.5 rounded-lg text-xs"
                                             >
                                                 <RotateCcw className="h-3.5 w-3.5" />
                                                 Reset Filter
@@ -394,21 +441,38 @@ export function DataTable<TData, TValue>({
                     </TableBody>
                 </Table>
             </div>
-            <div className="flex flex-col md:flex-row items-center justify-between px-2 mt-4 gap-4">
-                <div className="flex-1 text-sm text-muted-foreground text-center md:text-left">
-                    {table.getFilteredSelectedRowModel().rows.length} dari{" "}
-                    {table.getFilteredRowModel().rows.length} baris dipilih.
+
+            {/* Pagination Footer */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1 text-xs text-muted-foreground">
+                <div className="tabular-nums text-center sm:text-left">
+                    {selectedCount > 0 ? (
+                        <span>
+                            <strong className="font-medium text-foreground">
+                                {selectedCount}
+                            </strong>{" "}
+                            dari {table.getFilteredRowModel().rows.length} baris
+                            dipilih
+                        </span>
+                    ) : (
+                        <span>
+                            Menampilkan{" "}
+                            <strong className="font-medium text-foreground">
+                                {table.getRowModel().rows.length}
+                            </strong>{" "}
+                            baris pada halaman ini
+                        </span>
+                    )}
                 </div>
-                <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 lg:gap-6">
-                    <div className="flex items-center space-x-2">
-                        <p className="text-sm font-medium">Baris per halaman</p>
+                <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-5">
+                    <div className="flex items-center gap-2">
+                        <span>Tampilkan</span>
                         <Select
                             value={`${table.getState().pagination.pageSize}`}
                             onValueChange={(value) => {
                                 table.setPageSize(Number(value));
                             }}
                         >
-                            <SelectTrigger className="h-8 w-auto">
+                            <SelectTrigger className="h-8 w-auto min-w-[64px] rounded-lg border-border/80 bg-background text-xs text-foreground shadow-none">
                                 <SelectValue
                                     placeholder={
                                         table.getState().pagination.pageSize
@@ -427,14 +491,14 @@ export function DataTable<TData, TValue>({
                             </SelectContent>
                         </Select>
                     </div>
-                    <div className="flex w-[130px] items-center justify-center text-sm font-medium tabular-nums">
-                        Hal {table.getState().pagination.pageIndex + 1} dari{" "}
+                    <div className="flex items-center justify-center font-medium text-foreground tabular-nums">
+                        Halaman {table.getState().pagination.pageIndex + 1} dari{" "}
                         {Math.max(1, table.getPageCount())}
                     </div>
-                    <div className="flex items-center space-x-2">
+                    <div className="flex items-center gap-1.5">
                         <Button
                             variant="outline"
-                            className="hidden h-8 w-8 p-0 lg:flex"
+                            className="hidden h-8 w-8 rounded-lg border-border/80 p-0 shadow-none lg:flex"
                             onClick={() => table.setPageIndex(0)}
                             disabled={!table.getCanPreviousPage()}
                         >
@@ -443,7 +507,7 @@ export function DataTable<TData, TValue>({
                         </Button>
                         <Button
                             variant="outline"
-                            className="h-8 w-8 p-0"
+                            className="h-8 w-8 rounded-lg border-border/80 p-0 shadow-none"
                             onClick={() => table.previousPage()}
                             disabled={!table.getCanPreviousPage()}
                         >
@@ -452,7 +516,7 @@ export function DataTable<TData, TValue>({
                         </Button>
                         <Button
                             variant="outline"
-                            className="h-8 w-8 p-0"
+                            className="h-8 w-8 rounded-lg border-border/80 p-0 shadow-none"
                             onClick={() => table.nextPage()}
                             disabled={!table.getCanNextPage()}
                         >
@@ -461,7 +525,7 @@ export function DataTable<TData, TValue>({
                         </Button>
                         <Button
                             variant="outline"
-                            className="hidden h-8 w-8 p-0 lg:flex"
+                            className="hidden h-8 w-8 rounded-lg border-border/80 p-0 shadow-none lg:flex"
                             onClick={() =>
                                 table.setPageIndex(table.getPageCount() - 1)
                             }

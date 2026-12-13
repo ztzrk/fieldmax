@@ -3,6 +3,92 @@ import { ValidationError } from "./errors";
 
 export const MAX_RESCHEDULES_PER_BOOKING = 1;
 export const MIN_RESCHEDULE_LEAD_HOURS = 24;
+export const DEFAULT_REFUND_DEADLINE_HOURS = 24;
+export const MIN_REFUND_DEADLINE_HOURS = 1;
+export const MAX_REFUND_DEADLINE_HOURS = 720;
+
+export interface EffectiveRefundPolicy {
+    isRefundable: boolean;
+    refundDeadlineHours: number;
+    source: "FIELD" | "VENUE";
+}
+
+export function resolveEffectiveRefundPolicy(
+    field: {
+        isRefundable?: boolean | null;
+        refundDeadlineHours?: number | null;
+    },
+    venue?: {
+        isRefundable?: boolean | null;
+        refundDeadlineHours?: number | null;
+    } | null
+): EffectiveRefundPolicy {
+    const venueRefundable = venue?.isRefundable ?? true;
+    const venueDeadline =
+        venue?.refundDeadlineHours ?? DEFAULT_REFUND_DEADLINE_HOURS;
+
+    if (field.isRefundable === null || field.isRefundable === undefined) {
+        return {
+            isRefundable: venueRefundable,
+            refundDeadlineHours: venueDeadline,
+            source: "VENUE",
+        };
+    }
+
+    return {
+        isRefundable: field.isRefundable,
+        refundDeadlineHours: field.refundDeadlineHours ?? venueDeadline,
+        source: "FIELD",
+    };
+}
+
+export function normalizeFieldRefundPolicyInput(data: {
+    isRefundable?: boolean | null;
+    refundDeadlineHours?: number | null;
+}): {
+    isRefundable?: boolean | null;
+    refundDeadlineHours?: number | null;
+} {
+    if (
+        data.isRefundable === undefined &&
+        data.refundDeadlineHours === undefined
+    ) {
+        return {};
+    }
+
+    if (data.isRefundable === null) {
+        return {
+            isRefundable: null,
+            refundDeadlineHours: null,
+        };
+    }
+
+    if (data.isRefundable === false) {
+        return {
+            isRefundable: false,
+            refundDeadlineHours: data.refundDeadlineHours ?? null,
+        };
+    }
+
+    if (data.isRefundable === true) {
+        if (
+            data.refundDeadlineHours === null ||
+            data.refundDeadlineHours === undefined
+        ) {
+            throw new ValidationError(
+                "Batas waktu refund wajib diisi (1–720 jam) jika lapangan diatur refundable."
+            );
+        }
+        return {
+            isRefundable: true,
+            refundDeadlineHours: data.refundDeadlineHours,
+        };
+    }
+
+    return {
+        refundDeadlineHours: data.refundDeadlineHours,
+    };
+}
 
 export interface PriceBreakdownItem {
     startTime: string;

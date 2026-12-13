@@ -4,7 +4,11 @@ import { CreateVenue, UpdateVenue } from "../schemas/venues.schema";
 import imagekit from "../lib/imagekit";
 import { Pagination } from "../schemas/pagination.schema";
 import { ConflictError, CustomError, ForbiddenError, NotFoundError, ValidationError } from "../utils/errors";
-import { hhmmToMinutes, minutesToPrismaTime } from "../utils/bookingSchedule";
+import {
+    hhmmToMinutes,
+    minutesToPrismaTime,
+    resolveEffectiveRefundPolicy,
+} from "../utils/bookingSchedule";
 
 export class VenuesService {
     private buildOrderBy(
@@ -234,8 +238,10 @@ export class VenuesService {
                         },
                     },
                     photos: {
-                        take: 1,
+                        take: 6,
+                        orderBy: [{ isFeatured: "desc" }, { createdAt: "asc" }],
                         select: {
+                            id: true,
                             url: true,
                         },
                     },
@@ -259,7 +265,12 @@ export class VenuesService {
 
     public async findAllList() {
         return prisma.venue.findMany({
-            select: { id: true, name: true },
+            select: {
+                id: true,
+                name: true,
+                isRefundable: true,
+                refundDeadlineHours: true,
+            },
             orderBy: { name: "asc" },
         });
     }
@@ -267,7 +278,12 @@ export class VenuesService {
     public async findAllListForRenter(renterId: string) {
         return prisma.venue.findMany({
             where: { renterId },
-            select: { id: true, name: true },
+            select: {
+                id: true,
+                name: true,
+                isRefundable: true,
+                refundDeadlineHours: true,
+            },
             orderBy: { name: "asc" },
         });
     }
@@ -286,6 +302,8 @@ export class VenuesService {
                 description: true,
                 status: true,
                 rejectionReason: true,
+                isRefundable: true,
+                refundDeadlineHours: true,
                 renterId: true,
                 renter: {
                     select: {
@@ -299,14 +317,21 @@ export class VenuesService {
                         id: true,
                         name: true,
                         pricePerHour: true,
+                        isClosed: true,
                         status: true,
+                        isRefundable: true,
+                        refundDeadlineHours: true,
                         sportType: {
                             select: {
                                 name: true,
                             },
                         },
                         photos: {
-                            take: 1,
+                            take: 6,
+                            orderBy: [
+                                { isFeatured: "desc" },
+                                { createdAt: "asc" },
+                            ],
                             select: {
                                 url: true,
                             },
@@ -320,10 +345,16 @@ export class VenuesService {
 
         const transformedVenue = {
             ...venue,
-            fields: venue.fields.map((field) => ({
-                ...field,
-                sportTypeName: field.sportType.name,
-            })),
+            fields: venue.fields.map((field) => {
+                const policy = resolveEffectiveRefundPolicy(field, venue);
+                return {
+                    ...field,
+                    sportTypeName: field.sportType.name,
+                    effectiveIsRefundable: policy.isRefundable,
+                    effectiveRefundDeadlineHours: policy.refundDeadlineHours,
+                    refundPolicySource: policy.source,
+                };
+            }),
         };
 
         return transformedVenue;
