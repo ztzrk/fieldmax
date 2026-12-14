@@ -54,6 +54,7 @@ import { DashboardRoute } from "./dashboard/dashboard.route";
 import { ReviewsRoute } from "./reviews/reviews.route";
 import { ReportsRoute } from "./reports/reports.route";
 import { HomeRoute } from "./home/home.route";
+import { DocsRoute } from "./docs/docs.route";
 
 import { config } from "./config/env";
 import { midtransSnap } from "./config/midtrans";
@@ -79,6 +80,10 @@ app.get("/api/health", async (_req: Request, res: Response) => {
         res.status(503).json({ status: "error", db: "disconnected" });
     }
 });
+
+// API Documentation (Scalar UI & OpenAPI 3.1 JSON)
+const docsRoute = new DocsRoute();
+app.use("/", docsRoute.router);
 
 // Middleware
 app.use(helmet());
@@ -167,7 +172,7 @@ app.use("/api", reportsRoute.router);
 app.use("/api", homeRoute.router);
 
 app.get("/", (req: Request, res: Response) => {
-    res.send("Welcome to FIELDMAX API! 🚀");
+    res.send("Welcome to FIELDMAX API! 🚀 — API Documentation: /docs");
 });
 
 app.use(errorMiddleware);
