@@ -12,6 +12,7 @@ import { ReviewDialog } from "@/components/reviews/ReviewDialog";
 import { BookingCard } from "./components/BookingCard";
 import { EmptyBookings } from "./components/EmptyBookings";
 import { RoleGuard } from "@/components/auth/RoleGuard";
+import { FloatingScrollToTop } from "@/components/shared/FloatingScrollToTop";
 
 // Helper to calculate start/end datetime
 function getBookingDateTime(
@@ -239,6 +240,7 @@ function BookingHistoryContent() {
                     />
                 )}
             </div>
+            {bookings.length > 0 && <FloatingScrollToTop />}
         </div>
     );
 }

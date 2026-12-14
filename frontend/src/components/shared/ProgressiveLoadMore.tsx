@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { ChevronDown, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FloatingScrollToTop } from "@/components/shared/FloatingScrollToTop";
 
 interface ProgressiveLoadMoreProps {
     loadedCount: number;
@@ -14,6 +15,7 @@ interface ProgressiveLoadMoreProps {
     itemLabel: string;
     batchSize?: number;
     maxAutoLoads?: number;
+    showScrollToTop?: boolean;
 }
 
 /**
@@ -34,6 +36,7 @@ export function ProgressiveLoadMore({
     itemLabel,
     batchSize = 12,
     maxAutoLoads = 2,
+    showScrollToTop = true,
 }: ProgressiveLoadMoreProps) {
     const sentinelRef = useRef<HTMLDivElement>(null);
     const shouldAutoLoad = loadedPages - 1 < maxAutoLoads;
@@ -124,6 +127,7 @@ export function ProgressiveLoadMore({
                     </p>
                 )
             )}
+            {showScrollToTop && <FloatingScrollToTop />}
         </div>
     );
 }

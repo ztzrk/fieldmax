@@ -13,6 +13,8 @@ import { FieldCard } from "@/components/fields/FieldCard";
 import { FieldCardSkeleton } from "@/components/fields/FieldCardSkeleton";
 import { VenueCard } from "@/components/venues/VenueCard";
 import { ProgressiveLoadMore } from "@/components/shared/ProgressiveLoadMore";
+import { FloatingScrollToTop } from "@/components/shared/FloatingScrollToTop";
+import { deduplicateById } from "@/lib/utils";
 import { SearchHeader } from "./components/SearchHeader";
 
 const BATCH_SIZE = 12;
@@ -84,11 +86,17 @@ function SearchContent() {
     } = useInfinitePublicVenues(BATCH_SIZE, searchQuery);
 
     const fieldsList = useMemo<FieldResponseSchema[]>(
-        () => fieldsData?.pages.flatMap((page) => page.data) ?? [],
+        () =>
+            deduplicateById(
+                fieldsData?.pages.flatMap((page) => page.data) ?? []
+            ),
         [fieldsData]
     );
     const venuesList = useMemo(
-        () => venuesData?.pages.flatMap((page) => page.data) ?? [],
+        () =>
+            deduplicateById(
+                venuesData?.pages.flatMap((page) => page.data) ?? []
+            ),
         [venuesData]
     );
 
@@ -283,6 +291,7 @@ function SearchContent() {
                                     itemLabel="lapangan"
                                     batchSize={BATCH_SIZE}
                                     maxAutoLoads={2}
+                                    showScrollToTop={false}
                                 />
                             </>
                         ) : (
@@ -335,6 +344,7 @@ function SearchContent() {
                                     itemLabel="tempat olahraga"
                                     batchSize={BATCH_SIZE}
                                     maxAutoLoads={2}
+                                    showScrollToTop={false}
                                 />
                             </>
                         ) : (
@@ -351,6 +361,9 @@ function SearchContent() {
                     </TabsContent>
                 </Tabs>
             </div>
+            {(fieldsList.length > 0 || venuesList.length > 0) && (
+                <FloatingScrollToTop />
+            )}
         </div>
     );
 }

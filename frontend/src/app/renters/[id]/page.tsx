@@ -9,6 +9,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { FloatingScrollToTop } from "@/components/shared/FloatingScrollToTop";
 import {
     ArrowLeft,
     Building2,
@@ -149,6 +150,7 @@ export default function RenterProfilePage() {
                     )}
                 </div>
             </div>
+            {venues.length > 0 && <FloatingScrollToTop />}
         </div>
     );
 }
