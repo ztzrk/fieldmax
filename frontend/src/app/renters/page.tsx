@@ -17,6 +17,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProgressiveLoadMore } from "@/components/shared/ProgressiveLoadMore";
+import { deduplicateById } from "@/lib/utils";
 
 const BATCH_SIZE = 12;
 
@@ -55,7 +56,8 @@ export default function PublicRentersPage() {
     );
 
     const renters = useMemo<PublicRenterItem[]>(
-        () => data?.pages.flatMap((page) => page.data) ?? [],
+        () =>
+            deduplicateById(data?.pages.flatMap((page) => page.data) ?? []),
         [data]
     );
     const total = data?.pages[0]?.meta?.total ?? 0;

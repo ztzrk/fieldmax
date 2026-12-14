@@ -9,6 +9,7 @@ import { ArrowUpDown, RotateCcw, Search as SearchIcon } from "lucide-react";
 import { VenueCard } from "@/components/venues/VenueCard";
 import { FieldCardSkeleton } from "@/components/fields/FieldCardSkeleton";
 import { ProgressiveLoadMore } from "@/components/shared/ProgressiveLoadMore";
+import { deduplicateById } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
     Select,
@@ -71,7 +72,10 @@ export default function VenuesPage() {
     );
 
     const venues = useMemo(
-        () => venuesData?.pages.flatMap((page) => page.data) ?? [],
+        () =>
+            deduplicateById(
+                venuesData?.pages.flatMap((page) => page.data) ?? []
+            ),
         [venuesData]
     );
     const totalVenues = venuesData?.pages[0]?.meta?.total ?? 0;

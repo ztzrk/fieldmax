@@ -215,12 +215,7 @@ export class VenuesService {
                 : [],
         };
 
-        const orderByCondition: Prisma.VenueOrderByWithRelationInput =
-            sortBy && sortOrder
-                ? sortBy === "fields"
-                    ? { fields: { _count: sortOrder } }
-                    : { [sortBy]: sortOrder }
-                : { createdAt: "desc" };
+        const orderByCondition = this.buildOrderBy(sortBy, sortOrder);
 
         const [venues, total] = [
             await prisma.venue.findMany({

@@ -354,7 +354,7 @@ export class RenterService {
                 },
                 skip: skip,
                 take: limit,
-                orderBy: { createdAt: "desc" },
+                orderBy: [{ createdAt: "desc" }, { id: "asc" }],
             }),
             prisma.venue.count({
                 where: {
@@ -408,7 +408,7 @@ export class RenterService {
                 },
                 skip: skip,
                 take: limit,
-                orderBy: { createdAt: "desc" },
+                orderBy: [{ createdAt: "desc" }, { id: "asc" }],
             }),
             prisma.booking.count({ where: whereCondition }),
         ]);
@@ -452,7 +452,7 @@ export class RenterService {
                 },
                 skip: skip,
                 take: limit,
-                orderBy: { createdAt: "desc" },
+                orderBy: [{ createdAt: "desc" }, { id: "asc" }],
             }),
             prisma.field.count({ where: whereCondition }),
         ]);
@@ -766,7 +766,7 @@ export class RenterService {
                 where: whereCondition,
                 skip,
                 take: limitNum,
-                orderBy: { createdAt: "desc" },
+                orderBy: [{ createdAt: "desc" }, { id: "asc" }],
                 select: {
                     id: true,
                     fullName: true,

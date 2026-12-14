@@ -10,6 +10,7 @@ import { FieldCardSkeleton } from "@/components/fields/FieldCardSkeleton";
 import { FieldResponseSchema } from "@/lib/schema/field.schema";
 import { FullScreenLoader } from "@/components/FullScreenLoader";
 import { ProgressiveLoadMore } from "@/components/shared/ProgressiveLoadMore";
+import { deduplicateById } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -94,7 +95,10 @@ function FieldsContent() {
     );
 
     const fields = useMemo<FieldResponseSchema[]>(
-        () => fieldsData?.pages.flatMap((page) => page.data) ?? [],
+        () =>
+            deduplicateById(
+                fieldsData?.pages.flatMap((page) => page.data) ?? []
+            ),
         [fieldsData]
     );
     const totalFields = fieldsData?.pages[0]?.meta?.total ?? 0;
