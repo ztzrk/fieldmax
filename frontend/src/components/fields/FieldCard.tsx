@@ -49,7 +49,7 @@ export function FieldCard({ field, priority = false }: FieldCardProps) {
                         refundPolicy.isRefundable && (
                             <div className="absolute top-3 right-3 z-10 pointer-events-none">
                                 <Badge className="bg-background/90 text-foreground border border-border/50 shadow-xs backdrop-blur-sm text-[11px] font-medium gap-1">
-                                    <RotateCcw className="h-3 w-3 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                                    <RotateCcw className="h-3 w-3 text-status-success shrink-0" />
                                     Bisa Refund
                                 </Badge>
                             </div>

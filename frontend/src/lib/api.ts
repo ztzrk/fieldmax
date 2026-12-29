@@ -23,15 +23,35 @@ api.interceptors.response.use(
                 requestUrl.includes("/auth/login");
 
             const currentPath = window.location.pathname;
+            const publicPrefixes = [
+                "/login",
+                "/register",
+                "/forgot-password",
+                "/reset-password",
+                "/verify-email",
+                "/fields",
+                "/venues",
+                "/renters",
+                "/search",
+                "/about",
+                "/faq",
+                "/pricing",
+                "/privacy",
+                "/terms",
+            ];
             const isPublicPage =
                 currentPath === "/" ||
-                currentPath === "/login" ||
-                currentPath === "/register";
+                publicPrefixes.some(
+                    (prefix) =>
+                        currentPath === prefix ||
+                        currentPath.startsWith(`${prefix}/`)
+                );
 
             if (!isAuthCheck && !isPublicPage) {
-                window.location.href = `/login?expired=1&redirect=${encodeURIComponent(
+                const loginTarget = `/login?expired=1&redirect=${encodeURIComponent(
                     currentPath
                 )}`;
+                window.location.replace(loginTarget);
             }
         }
         return Promise.reject(error);

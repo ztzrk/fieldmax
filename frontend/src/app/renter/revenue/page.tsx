@@ -239,7 +239,7 @@ export default function RevenuePage() {
             return true;
         });
     }, [
-        stats?.transactions,
+        stats,
         searchQuery,
         bookingStatuses,
         paymentStatuses,

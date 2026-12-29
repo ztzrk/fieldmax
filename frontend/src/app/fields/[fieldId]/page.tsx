@@ -28,6 +28,7 @@ import {
 import { FieldRatingSummary } from "./components/FieldRatingSummary";
 import { FieldBookingSidebar } from "./components/FieldBookingSidebar";
 import { resolveFieldRefundPolicy } from "@/lib/refundPolicy";
+import { getMidtransSnapUrl } from "@/lib/midtrans";
 
 /**
  * FieldDetailPage Component
@@ -146,7 +147,7 @@ export default function FieldDetailPage() {
     return (
         <div className="container max-w-[1360px] mx-auto py-6 sm:py-8 px-4 md:px-6 min-h-screen bg-background pb-28 lg:pb-20">
             <Script
-                src="https://app.sandbox.midtrans.com/snap/snap.js"
+                src={getMidtransSnapUrl()}
                 data-client-key={process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY}
             />
 

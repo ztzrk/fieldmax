@@ -15,7 +15,7 @@ export function AuthLayout({
     title,
     description,
     imageSrc = "https://images.unsplash.com/photo-1579952363873-27f3bade8f55?q=80&w=1935&auto=format&fit=crop",
-    quote = "The only way to prove that you're a good sport is to lose.",
+    quote = "Sportivitas sejati terlihat dari cara kita menghargai setiap pertandingan.",
     author = "Ernie Banks",
 }: AuthLayoutProps) {
     return (
@@ -31,7 +31,7 @@ export function AuthLayout({
                 <div className="absolute inset-0 bg-zinc-900" />
                 <Image
                     src={imageSrc}
-                    alt="Sport Field"
+                    alt="Lapangan Olahraga FieldMax"
                     fill
                     priority
                     className="object-cover opacity-60 scale-105"
@@ -45,7 +45,7 @@ export function AuthLayout({
                     <div className="relative h-10 w-10">
                         <Image
                             src="/logo.svg"
-                            alt="Logo"
+                            alt="Logo FieldMax"
                             loading="eager"
                             width={40}
                             height={40}

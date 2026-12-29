@@ -19,9 +19,9 @@ export default function RenterLayout({ children }: { children: ReactNode }) {
 
                     <div className="flex flex-1 flex-col min-w-0 w-full overflow-x-hidden sm:border-l">
                         <Header />
-                        <main className="flex-1 p-4 pt-6 md:p-8">
+                        <div className="flex-1 p-4 pt-6 md:p-8">
                             {children}
-                        </main>
+                        </div>
                     </div>
                 </SidebarProvider>
             </RoleGuard>

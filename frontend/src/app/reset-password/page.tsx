@@ -6,13 +6,12 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { InputField } from "@/components/shared/form/InputField";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
     ResetPasswordFormInput as ResetPasswordSchema,
     resetPasswordFormSchema as resetPasswordSchema,
 } from "@fieldmax/shared";
-import AuthService from "@/services/auth.service";
-import { useMutation } from "@tanstack/react-query";
+import { useResetPassword } from "@/hooks/auth.hooks";
+import { AuthLayout } from "@/components/auth/AuthLayout";
 import { toast } from "sonner";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
@@ -29,18 +28,7 @@ function ResetPasswordForm() {
         }
     }, [token, router]);
 
-    const { mutate: resetPassword, isPending } = useMutation({
-        mutationFn: (data: any) => AuthService.resetPassword(data),
-        onSuccess: () => {
-            toast.success("Kata sandi berhasil diatur ulang. Silakan masuk.");
-            router.push("/login");
-        },
-        onError: (error: any) => {
-            toast.error(
-                error.response?.data?.message || "Terjadi kesalahan"
-            );
-        },
-    });
+    const { mutate: resetPassword, isPending } = useResetPassword();
 
     const form = useForm<ResetPasswordSchema>({
         resolver: zodResolver(resetPasswordSchema),
@@ -55,60 +43,65 @@ function ResetPasswordForm() {
     if (!token) return null;
 
     return (
-        <Card className="w-[350px]">
-            <CardHeader>
-                <CardTitle>Atur Ulang Kata Sandi</CardTitle>
-            </CardHeader>
-            <CardContent>
-                <Form {...form}>
-                    <form
-                        onSubmit={form.handleSubmit(onSubmit)}
-                        className="space-y-8"
+        <AuthLayout
+            title="Atur Ulang Kata Sandi"
+            description="Buat kata sandi baru yang kuat untuk mengamankan akun Anda"
+            quote="Disiplin hari ini membuka jalan menuju performa terbaik di lapangan."
+            author="FieldMax"
+        >
+            <Form {...form}>
+                <form
+                    onSubmit={form.handleSubmit(onSubmit)}
+                    className="space-y-6"
+                >
+                    <InputField
+                        control={form.control}
+                        name="password"
+                        label="Kata Sandi Baru"
+                        placeholder="••••••••"
+                        type="password"
+                        required
+                    />
+                    <InputField
+                        control={form.control}
+                        name="confirmPassword"
+                        label="Konfirmasi Kata Sandi"
+                        placeholder="••••••••"
+                        type="password"
+                        required
+                    />
+                    <Button
+                        type="submit"
+                        className="w-full h-11"
+                        disabled={isPending}
                     >
-                        <InputField
-                            control={form.control}
-                            name="password"
-                            label="Kata Sandi Baru"
-                            placeholder="••••••••"
-                            type="password"
-                            required
-                        />
-                        <InputField
-                            control={form.control}
-                            name="confirmPassword"
-                            label="Konfirmasi Kata Sandi"
-                            placeholder="••••••••"
-                            type="password"
-                            required
-                        />
-                        <Button
-                            type="submit"
-                            className="w-full"
-                            disabled={isPending}
-                        >
-                            {isPending ? "Memproses..." : "Atur Ulang Kata Sandi"}
-                        </Button>
-                    </form>
-                </Form>
-            </CardContent>
-            <div className="p-6 pt-0 flex flex-col items-center gap-4">
+                        {isPending ? "Memproses..." : "Simpan Kata Sandi Baru"}
+                    </Button>
+                </form>
+            </Form>
+
+            <p className="text-center text-sm text-muted-foreground">
                 <Link
                     href="/login"
-                    className="text-sm text-muted-foreground hover:underline"
+                    className="hover:text-primary underline underline-offset-4"
                 >
-                    Kembali ke Login
+                    Kembali ke Halaman Masuk
                 </Link>
-            </div>
-        </Card>
+            </p>
+        </AuthLayout>
     );
 }
 
 export default function ResetPasswordPage() {
     return (
-        <div className="flex items-center justify-center min-h-screen relative">
-            <Suspense fallback={<div>Memuat...</div>}>
-                <ResetPasswordForm />
-            </Suspense>
-        </div>
+        <Suspense
+            fallback={
+                <div className="min-h-screen flex items-center justify-center text-sm text-muted-foreground">
+                    Memuat...
+                </div>
+            }
+        >
+            <ResetPasswordForm />
+        </Suspense>
     );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 import { ImagePlus, X, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
@@ -88,9 +89,12 @@ export function ReportAttachmentInput({
             ) : (
                 <div className="flex items-center gap-3 p-2.5 rounded-lg border border-border bg-muted/40">
                     {previewUrl && (
-                        <img
+                        <Image
                             src={previewUrl}
                             alt="Pratinjau lampiran"
+                            width={48}
+                            height={48}
+                            unoptimized
                             className="h-12 w-12 rounded object-cover border border-border shrink-0"
                         />
                     )}
@@ -137,9 +141,12 @@ export function ReportAttachmentPreview({
                 compact ? "mt-2 max-w-[240px]" : "mt-3 max-w-sm"
             }`}
         >
-            <img
+            <Image
                 src={url}
                 alt="Lampiran laporan"
+                width={384}
+                height={256}
+                unoptimized
                 className={`object-cover transition-transform duration-200 group-hover:scale-[1.02] ${
                     compact ? "max-h-48 w-auto" : "max-h-64 w-auto"
                 }`}

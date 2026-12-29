@@ -18,9 +18,9 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                     <AdminSidebar />
                     <div className="flex flex-1 flex-col min-w-0 w-full overflow-x-hidden transition-all duration-300 ease-in-out">
                         <Header />
-                        <main className="flex-1 space-y-4 p-4 pt-6 md:p-8">
+                        <div className="flex-1 space-y-4 p-4 pt-6 md:p-8">
                             {children}
-                        </main>
+                        </div>
                     </div>
                 </SidebarProvider>
             </RoleGuard>

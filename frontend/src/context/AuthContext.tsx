@@ -9,6 +9,7 @@ import {
     useCallback,
 } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import AuthService from "@/services/auth.service";
 import { toast } from "sonner";
 
@@ -38,6 +39,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const [user, setUser] = useState<User | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const router = useRouter();
+    const queryClient = useQueryClient();
 
     const logout = useCallback(async () => {
         try {
@@ -46,9 +48,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             toast.error("Logout gagal. Silakan coba lagi.");
         } finally {
             setUser(null);
+            queryClient.clear();
             router.push("/login");
         }
-    }, [router]);
+    }, [queryClient, router]);
 
     useEffect(() => {
         const initializeAuth = async () => {

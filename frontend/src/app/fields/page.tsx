@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useInfinitePublicFields } from "@/hooks/useFields";
 import { useGetAllSportTypesWithoutPagination } from "@/hooks/useSportTypes";
@@ -55,24 +55,25 @@ function FieldsContent() {
     const searchParams = useSearchParams();
     const router = useRouter();
 
-    const initialSportType = searchParams.get("sport") || undefined;
-    const initialSearch = searchParams.get("search") ?? "";
+    const paramSearch = searchParams.get("search") ?? "";
+    const paramSport = searchParams.get("sport") || undefined;
+    const urlKey = `${paramSearch}::${paramSport ?? ""}`;
 
-    const [search, setSearch] = useState(initialSearch);
+    const [prevUrlKey, setPrevUrlKey] = useState(urlKey);
+    const [search, setSearch] = useState(paramSearch);
     const debouncedSearch = useDebounce(search, 300);
     const [selectedSportType, setSelectedSportType] = useState<
         string | undefined
-    >(initialSportType);
+    >(paramSport);
     const [sortOption, setSortOption] = useState<SortOption>("default");
     const [minPrice, setMinPrice] = useState<number | undefined>(undefined);
     const [maxPrice, setMaxPrice] = useState<number | undefined>(undefined);
 
-    useEffect(() => {
-        const paramSearch = searchParams.get("search") ?? "";
-        const paramSport = searchParams.get("sport") || undefined;
+    if (urlKey !== prevUrlKey) {
+        setPrevUrlKey(urlKey);
         setSearch(paramSearch);
         setSelectedSportType(paramSport);
-    }, [searchParams]);
+    }
 
     const { data: sportTypes = [] } = useGetAllSportTypesWithoutPagination();
     const { sortBy, sortOrder } = SORT_MAPPING[sortOption];

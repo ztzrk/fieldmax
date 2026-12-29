@@ -1,4 +1,4 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import AuthService from "@/services/auth.service";
 import { toast } from "sonner";
 import { useRouter } from "next/navigation";
@@ -11,9 +11,16 @@ import { useState } from "react";
 import {
     LoginInput as LoginFormSchema,
     RegisterInput as RegisterFormSchema,
+    ResetPasswordInput,
 } from "@fieldmax/shared";
 
-export function useLogin() {
+function getSafeRedirectPath(redirectTo?: string | null): string | null {
+    if (!redirectTo) return null;
+    if (!redirectTo.startsWith("/") || redirectTo.startsWith("//")) return null;
+    return redirectTo;
+}
+
+export function useLogin(redirectTo?: string | null) {
     const router = useRouter();
     const { login } = useAuth();
     const [isRedirecting, setIsRedirecting] = useState(false);
@@ -31,11 +38,24 @@ export function useLogin() {
                 description: `Selamat datang kembali, ${user.fullName}.`,
             });
 
+            const safeRedirect = getSafeRedirectPath(redirectTo);
             let targetDashboard = "/";
             if (user.role === "ADMIN") {
-                targetDashboard = "/admin/dashboard";
+                targetDashboard =
+                    safeRedirect && safeRedirect.startsWith("/admin")
+                        ? safeRedirect
+                        : "/admin/dashboard";
             } else if (user.role === "RENTER") {
-                targetDashboard = "/renter/dashboard";
+                targetDashboard =
+                    safeRedirect && safeRedirect.startsWith("/renter")
+                        ? safeRedirect
+                        : "/renter/dashboard";
+            } else if (
+                safeRedirect &&
+                !safeRedirect.startsWith("/admin") &&
+                !safeRedirect.startsWith("/renter")
+            ) {
+                targetDashboard = safeRedirect;
             }
 
             router.push(targetDashboard);
@@ -168,4 +188,45 @@ export function useResendCode() {
     });
 
     return mutation;
+}
+
+export function useForgotPassword() {
+    const router = useRouter();
+
+    return useMutation({
+        mutationFn: (email: string) => AuthService.forgotPassword(email),
+        onSuccess: () => {
+            toast.success(
+                "Email atur ulang kata sandi terkirim. Silakan periksa kotak masuk Anda."
+            );
+            router.push("/login");
+        },
+        onError: (error: AxiosError<BackendErrorResponse>) => {
+            toast.error(
+                error.response?.data?.error?.message ||
+                    error.response?.data?.message ||
+                    "Gagal mengirim email atur ulang kata sandi."
+            );
+        },
+    });
+}
+
+export function useResetPassword() {
+    const router = useRouter();
+
+    return useMutation({
+        mutationFn: (data: ResetPasswordInput) =>
+            AuthService.resetPassword(data),
+        onSuccess: () => {
+            toast.success("Kata sandi berhasil diatur ulang. Silakan masuk.");
+            router.push("/login");
+        },
+        onError: (error: AxiosError<BackendErrorResponse>) => {
+            toast.error(
+                error.response?.data?.error?.message ||
+                    error.response?.data?.message ||
+                    "Gagal mengatur ulang kata sandi."
+            );
+        },
+    });
 }

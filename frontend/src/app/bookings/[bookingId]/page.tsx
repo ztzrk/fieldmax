@@ -1,88 +1,71 @@
 "use client";
 
+import { use, useEffect, useState } from "react";
+import Link from "next/link";
+import { QRCodeSVG } from "qrcode.react";
+import { toast } from "sonner";
+import {
+    AlertCircle,
+    ArrowLeft,
+    ArrowRight,
+    Calendar,
+    CalendarClock,
+    CheckCircle2,
+    Clock,
+    HelpCircle,
+    MapPin,
+    QrCode,
+    Receipt,
+    ShieldCheck,
+    Wallet,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle,
-    CardFooter,
-} from "@/components/ui/card";
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
+import { FullScreenLoader } from "@/components/FullScreenLoader";
+import { RescheduleModal } from "@/components/bookings/RescheduleModal";
+import { StarRating } from "@/components/reviews/StarRating";
+import { RefundPolicyBadge } from "@/components/shared/RefundPolicyFields";
 import {
     useCancelBooking,
     useCancelRescheduleRequest,
     useGetBookingById,
     useSubmitRefundAccount,
 } from "@/hooks/useBookings";
-import { formatDate, formatPrice, formatTime, cn } from "@/lib/utils";
-import { StarRating } from "@/components/reviews/StarRating";
-import { RescheduleModal } from "@/components/bookings/RescheduleModal";
+import { loadMidtransSnapScript } from "@/lib/midtrans";
+import { DEFAULT_REFUND_DEADLINE_HOURS } from "@/lib/refundPolicy";
+import { formatDate, formatPrice, formatTime } from "@/lib/utils";
+import { BookingStatusBanner } from "./components/BookingStatusBanner";
+import { BookingRefundCard } from "./components/BookingRefundCard";
 import {
-    REFUND_STATUS_META,
-    RESCHEDULE_STATUS_META,
-    StatusBadge,
-} from "@/components/shared/StatusBadge";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import {
-    AlertCircle,
-    Banknote,
-    Calendar,
-    CalendarClock,
-    Clock,
-    MapPin,
-    Ticket,
-    ShieldCheck,
-    ArrowRight,
-    Wallet,
-    Receipt,
-    ArrowLeft,
-    RefreshCw,
-    QrCode,
-    CheckCircle2,
-    HelpCircle,
-    XCircle,
-} from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-    DialogTrigger,
-} from "@/components/ui/dialog";
-import Link from "next/link";
-import { use, useEffect, useState } from "react";
-import { toast } from "sonner";
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-    AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
-import { FullScreenLoader } from "@/components/FullScreenLoader";
-import { RefundPolicyBadge } from "@/components/shared/RefundPolicyFields";
-import {
-    DEFAULT_REFUND_DEADLINE_HOURS,
-    formatRefundDeadlineHours,
-} from "@/lib/refundPolicy";
+    PendingRescheduleBanner,
+    RescheduleHistoryCard,
+    type RescheduleRequestItem,
+} from "./components/BookingRescheduleSection";
+import { BookingPaidCancelDialog } from "./components/BookingPaidCancelDialog";
+
+interface PriceBreakdownItem {
+    startTime: string;
+    endTime: string;
+    tierName?: string | null;
+    pricePerHour: number;
+}
 
 /**
  * BookingDetailPage Component
  *
  * Displays detailed information about a specific booking, including status,
- * venue details, and payment options. Handles cancellation and payment flows.
+ * venue details, QR check-in pass, reschedule history, refund tracking,
+ * and Midtrans Snap payment actions.
  */
 export default function BookingDetailPage({
     params,
@@ -102,8 +85,8 @@ export default function BookingDetailPage({
             return status === "PENDING" ? 2500 : false;
         },
     });
+
     const snapToken = booking?.payment?.snapToken || booking?.snapToken || null;
-    const [isPaymentLoading, setIsPaymentLoading] = useState(false);
     const [rescheduleModalOpen, setRescheduleModalOpen] = useState(false);
     const [paidCancelOpen, setPaidCancelOpen] = useState(false);
     const [cancelReason, setCancelReason] = useState("");
@@ -111,6 +94,7 @@ export default function BookingDetailPage({
     const [accountNumber, setAccountNumber] = useState("");
     const [accountHolderName, setAccountHolderName] = useState("");
     const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
     const cancelRescheduleMutation = useCancelRescheduleRequest(bookingId);
     const cancelMutation = useCancelBooking(bookingId);
     const submitRefundAccountMutation = useSubmitRefundAccount(bookingId);
@@ -123,17 +107,7 @@ export default function BookingDetailPage({
     }, []);
 
     useEffect(() => {
-        const snapScript = "https://app.sandbox.midtrans.com/snap/snap.js";
-        const clientKey = process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY || "";
-        let script = document.querySelector(`script[src="${snapScript}"]`) as HTMLScriptElement;
-
-        if (!script) {
-            script = document.createElement("script");
-            script.src = snapScript;
-            script.setAttribute("data-client-key", clientKey);
-            script.async = true;
-            document.body.appendChild(script);
-        }
+        loadMidtransSnapScript();
     }, []);
 
     const handlePaidCancelSubmit = () => {
@@ -188,10 +162,10 @@ export default function BookingDetailPage({
                 result.data?.payment?.status === "PAID"
             ) {
                 toast.success("Pembayaran terkonfirmasi!", {
-                    description: "Pemesanan Anda telah berstatus CONFIRMED.",
+                    description: "Pemesanan Anda telah berstatus Dikonfirmasi.",
                 });
             } else {
-                toast.info("Status pembayaran masih PENDING", {
+                toast.info("Status pembayaran masih menunggu", {
                     description:
                         "Jika baru saja menyelesaikan transaksi, mohon tunggu sesaat dan periksa kembali.",
                 });
@@ -235,71 +209,15 @@ export default function BookingDetailPage({
                 <div className="h-12 w-12 bg-destructive/10 rounded-full flex items-center justify-center">
                     <AlertCircle className="h-6 w-6 text-destructive" />
                 </div>
-                <h2 className="text-xl font-semibold">
+                <h1 className="text-xl font-semibold">
                     Pemesanan tidak ditemukan
-                </h2>
+                </h1>
                 <Button variant="outline" asChild>
                     <Link href="/bookings">Kembali ke Pemesanan</Link>
                 </Button>
             </div>
         );
     }
-
-    const getStatusStyles = (status: string) => {
-        switch (status) {
-            case "CONFIRMED":
-            case "PAID":
-                return {
-                    badge: "bg-emerald-500/10 text-emerald-600 border-emerald-200 dark:border-emerald-900",
-                    icon: "text-emerald-600 bg-emerald-100 dark:bg-emerald-900/20",
-                    glow: "bg-emerald-500",
-                    label: "Dikonfirmasi",
-                };
-            case "PENDING":
-                return {
-                    badge: "bg-amber-500/10 text-amber-600 border-amber-200 dark:border-amber-900",
-                    icon: "text-amber-600 bg-amber-100 dark:bg-amber-900/20",
-                    glow: "bg-amber-500",
-                    label: "Menunggu Pembayaran",
-                };
-            case "CANCELLED":
-            case "FAILED":
-                return {
-                    badge: "bg-red-500/10 text-red-600 border-red-200 dark:border-red-900",
-                    icon: "text-red-600 bg-red-100 dark:bg-red-900/20",
-                    glow: "bg-red-500",
-                    label: status === "FAILED" ? "Gagal" : "Dibatalkan",
-                };
-            case "EXPIRED":
-                return {
-                    badge: "bg-zinc-500/10 text-zinc-600 border-zinc-200 dark:border-zinc-800",
-                    icon: "text-zinc-600 bg-zinc-100 dark:bg-zinc-800",
-                    glow: "bg-zinc-500",
-                    label: "Kedaluwarsa",
-                };
-            case "COMPLETED":
-                return {
-                    badge: "bg-blue-500/10 text-blue-600 border-blue-200 dark:border-blue-900",
-                    icon: "text-blue-600 bg-blue-100 dark:bg-blue-900/20",
-                    glow: "bg-blue-500",
-                    label: "Selesai",
-                };
-            case "NO_SHOW":
-                return {
-                    badge: "bg-zinc-500/10 text-zinc-600 border-zinc-200 dark:border-zinc-800",
-                    icon: "text-zinc-600 bg-zinc-100 dark:bg-zinc-800",
-                    glow: "bg-zinc-500",
-                    label: "Tidak Hadir",
-                };
-            default:
-                return {
-                    badge: "bg-gray-500/10 text-gray-600 border-gray-200 dark:border-gray-800",
-                    icon: "text-gray-600 bg-gray-100 dark:bg-gray-800",
-                    glow: "bg-gray-500",
-                    label: status,
-                };
-        }
-    };
 
     const statusKey =
         booking.status === "CANCELLED" ||
@@ -308,24 +226,12 @@ export default function BookingDetailPage({
             ? booking.status
             : booking.payment?.status || booking.paymentStatus || booking.status;
 
-    const statusStyle = getStatusStyles(statusKey);
-
-    const rescheduleRequests = (booking.rescheduleRequests || []) as Array<{
-        id: string;
-        oldBookingDate: string;
-        oldStartTime: string;
-        oldEndTime: string;
-        newBookingDate: string;
-        newStartTime: string;
-        newEndTime: string;
-        reason?: string | null;
-        rejectionReason?: string | null;
-        status: string;
-        createdAt: string;
-    }>;
+    const rescheduleRequests = (booking.rescheduleRequests ||
+        []) as RescheduleRequestItem[];
     const pendingReschedule = rescheduleRequests.find(
         (r) => r.status === "PENDING"
     );
+
     const bookingDatePart = booking.bookingDate.toString().split("T")[0];
     const startHM = formatTime(booking.startTime);
     const startDateTimeWib = new Date(
@@ -334,16 +240,19 @@ export default function BookingDetailPage({
     const hoursUntilStart =
         (startDateTimeWib.getTime() - nowMs) / (1000 * 60 * 60);
     const rescheduleCount = booking.rescheduleCount ?? 0;
+
     const isConfirmedPaidNotCheckedIn =
         booking.status === "CONFIRMED" &&
         (booking.payment?.status === "PAID" ||
             booking.paymentStatus === "PAID") &&
         !booking.checkedInAt;
+
     const canRequestReschedule =
         isConfirmedPaidNotCheckedIn &&
         rescheduleCount < 1 &&
         !pendingReschedule &&
         hoursUntilStart >= 24;
+
     const isRefundableSnapshot = booking.isRefundableSnapshot ?? true;
     const refundDeadlineHoursSnapshot =
         booking.refundDeadlineHoursSnapshot ?? DEFAULT_REFUND_DEADLINE_HOURS;
@@ -351,6 +260,7 @@ export default function BookingDetailPage({
         isConfirmedPaidNotCheckedIn &&
         isRefundableSnapshot &&
         hoursUntilStart >= refundDeadlineHoursSnapshot;
+
     const refundDeadlineDate = new Date(
         startDateTimeWib.getTime() -
             refundDeadlineHoursSnapshot * 60 * 60 * 1000
@@ -363,6 +273,10 @@ export default function BookingDetailPage({
         minute: "2-digit",
         timeZone: "Asia/Jakarta",
     });
+
+    const priceBreakdown = Array.isArray(booking.priceBreakdown)
+        ? (booking.priceBreakdown as PriceBreakdownItem[])
+        : [];
 
     return (
         <div className="min-h-screen bg-background py-8 sm:py-10">
@@ -392,145 +306,25 @@ export default function BookingDetailPage({
                 </div>
 
                 <div className="grid gap-6 lg:grid-cols-3">
-                    {/* Main Content Info */}
+                    {/* Main Content Column */}
                     <div className="lg:col-span-2 space-y-6">
-                        {/* Status Card */}
-                        <div className="bg-card rounded-2xl border border-border/60 shadow-sm p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-5 relative overflow-hidden">
-                            <div
-                                className={cn(
-                                    "absolute top-0 right-0 w-36 h-36 rounded-full blur-3xl opacity-20 -mr-10 -mt-10 pointer-events-none",
-                                    statusStyle.glow
-                                )}
-                            />
-
-                            <div className="flex items-center gap-4 z-10">
-                                <div
-                                    className={cn(
-                                        "w-12 h-12 rounded-2xl flex items-center justify-center shrink-0",
-                                        statusStyle.icon
-                                    )}
-                                >
-                                    <Ticket className="w-6 h-6" />
-                                </div>
-                                <div>
-                                    <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                                        Status Pemesanan
-                                    </p>
-                                    <h2 className="text-xl font-bold mt-0.5">
-                                        {statusStyle.label}
-                                    </h2>
-                                </div>
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-2.5 z-10 w-full sm:w-auto">
-                                {booking.status === "PENDING" &&
-                                    booking.payment?.status !== "PAID" && (
-                                        <AlertDialog>
-                                            <AlertDialogTrigger asChild>
-                                                <Button
-                                                    variant="outline"
-                                                    className="flex-1 sm:flex-none rounded-xl hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:hover:bg-red-950/30 transition-colors"
-                                                >
-                                                    Batalkan
-                                                </Button>
-                                            </AlertDialogTrigger>
-                                            <AlertDialogContent>
-                                                <AlertDialogHeader>
-                                                    <AlertDialogTitle>
-                                                        Apakah Anda yakin ingin
-                                                        membatalkan?
-                                                    </AlertDialogTitle>
-                                                    <AlertDialogDescription>
-                                                        Tindakan ini tidak dapat
-                                                        dibatalkan. Pemesanan
-                                                        Anda akan dibatalkan
-                                                        secara permanen.
-                                                    </AlertDialogDescription>
-                                                </AlertDialogHeader>
-                                                <AlertDialogFooter>
-                                                    <AlertDialogCancel>
-                                                        Tutup
-                                                    </AlertDialogCancel>
-                                                    <AlertDialogAction
-                                                        onClick={() =>
-                                                            cancelMutation.mutate(
-                                                                undefined
-                                                            )
-                                                        }
-                                                        className="bg-destructive hover:bg-destructive/90"
-                                                    >
-                                                        Ya, Batalkan
-                                                    </AlertDialogAction>
-                                                </AlertDialogFooter>
-                                            </AlertDialogContent>
-                                        </AlertDialog>
-                                    )}
-
-                                {booking.status === "PENDING" &&
-                                    booking.payment?.status === "PENDING" && (
-                                        <>
-                                            <Button
-                                                variant="outline"
-                                                onClick={
-                                                    handleCheckPaymentStatus
-                                                }
-                                                disabled={isRefreshing}
-                                                className="flex-1 sm:flex-none rounded-xl inline-flex items-center gap-2"
-                                            >
-                                                <RefreshCw
-                                                    className={cn(
-                                                        "h-4 w-4",
-                                                        isRefreshing &&
-                                                            "animate-spin text-primary"
-                                                    )}
-                                                />
-                                                <span>
-                                                    {isRefreshing
-                                                        ? "Memeriksa..."
-                                                        : "Cek Status"}
-                                                </span>
-                                            </Button>
-                                            <Button
-                                                onClick={handlePayment}
-                                                disabled={isPaymentLoading}
-                                                className="w-full sm:w-auto rounded-xl shadow-md shadow-primary/20 hover:shadow-primary/35 transition-all"
-                                            >
-                                                {isPaymentLoading ? (
-                                                    <FullScreenLoader />
-                                                ) : (
-                                                    `Bayar Sekarang`
-                                                )}
-                                            </Button>
-                                        </>
-                                    )}
-
-                                {canRequestReschedule && (
-                                    <Button
-                                        variant="outline"
-                                        onClick={() =>
-                                            setRescheduleModalOpen(true)
-                                        }
-                                        className="w-full sm:w-auto rounded-xl gap-2"
-                                    >
-                                        <CalendarClock className="h-4 w-4 text-primary" />
-                                        Ubah Jadwal
-                                    </Button>
-                                )}
-
-                                {canPaidCancel && (
-                                    <Button
-                                        variant="outline"
-                                        onClick={() =>
-                                            setPaidCancelOpen(true)
-                                        }
-                                        className="w-full sm:w-auto rounded-xl gap-2 hover:bg-red-50 hover:text-red-600 hover:border-red-200 dark:hover:bg-red-950/30"
-                                    >
-                                        <XCircle className="h-4 w-4" />
-                                        Batalkan &amp; Refund
-                                    </Button>
-                                )}
-                            </div>
-                        </div>
+                        <BookingStatusBanner
+                            statusKey={statusKey}
+                            bookingStatus={booking.status}
+                            paymentStatus={booking.payment?.status}
+                            isRefreshing={isRefreshing}
+                            canRequestReschedule={canRequestReschedule}
+                            canPaidCancel={canPaidCancel}
+                            onCancelUnpaid={() =>
+                                cancelMutation.mutate(undefined)
+                            }
+                            onCheckPaymentStatus={handleCheckPaymentStatus}
+                            onPayNow={handlePayment}
+                            onOpenReschedule={() =>
+                                setRescheduleModalOpen(true)
+                            }
+                            onOpenPaidCancel={() => setPaidCancelOpen(true)}
+                        />
 
                         {/* Refund Policy Snapshot Banner */}
                         {booking.status !== "CANCELLED" && (
@@ -556,331 +350,37 @@ export default function BookingDetailPage({
                             </div>
                         )}
 
-                        {/* Cancellation & Refund Tracking Card */}
                         {booking.status === "CANCELLED" && (
-                            <Card className="border-red-200/70 dark:border-red-900/50 shadow-sm rounded-2xl py-0 overflow-hidden">
-                                <CardHeader className="bg-red-500/5 border-b border-border/50 py-4 px-6">
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                        <CardTitle className="text-base font-semibold flex items-center gap-2">
-                                            <Banknote className="h-5 w-5 text-primary" />
-                                            Informasi Pembatalan &amp; Refund
-                                        </CardTitle>
-                                        {booking.refund && (
-                                            <StatusBadge
-                                                label={
-                                                    REFUND_STATUS_META[
-                                                        booking.refund.status
-                                                    ]?.label ||
-                                                    booking.refund.status
-                                                }
-                                                tone={
-                                                    REFUND_STATUS_META[
-                                                        booking.refund.status
-                                                    ]?.tone || "neutral"
-                                                }
-                                                dot
-                                            />
-                                        )}
-                                    </div>
-                                </CardHeader>
-                                <CardContent className="p-6 space-y-4 text-sm">
-                                    <div className="grid sm:grid-cols-2 gap-3">
-                                        <div>
-                                            <p className="text-xs text-muted-foreground">
-                                                Dibatalkan Oleh
-                                            </p>
-                                            <p className="font-semibold">
-                                                {booking.cancelledByRole ===
-                                                "RENTER"
-                                                    ? "Mitra Pengelola Lapangan"
-                                                    : booking.cancelledByRole ===
-                                                        "USER"
-                                                      ? "Anda (Pelanggan)"
-                                                      : "Sistem / Admin"}
-                                            </p>
-                                        </div>
-                                        {booking.cancelledAt && (
-                                            <div>
-                                                <p className="text-xs text-muted-foreground">
-                                                    Waktu Pembatalan
-                                                </p>
-                                                <p className="font-semibold">
-                                                    {formatDate(
-                                                        booking.cancelledAt
-                                                    )}
-                                                </p>
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    {booking.cancellationReason && (
-                                        <div className="rounded-xl bg-muted/40 border border-border/60 p-3.5 text-xs">
-                                            <strong className="block mb-1 text-foreground">
-                                                Alasan Pembatalan:
-                                            </strong>
-                                            <p className="text-muted-foreground">
-                                                {booking.cancellationReason}
-                                            </p>
-                                        </div>
-                                    )}
-
-                                    {booking.refund && (
-                                        <div className="rounded-xl border border-border/60 p-4 space-y-3 bg-muted/20">
-                                            <div className="flex items-center justify-between">
-                                                <span className="text-xs text-muted-foreground">
-                                                    Total Pengembalian Dana
-                                                    (100%)
-                                                </span>
-                                                <span className="text-base font-bold text-primary tabular-nums">
-                                                    {formatPrice(
-                                                        booking.refund.amount
-                                                    )}
-                                                </span>
-                                            </div>
-
-                                            {booking.refund.bankName &&
-                                            booking.refund.accountNumber &&
-                                            booking.refund.accountHolderName ? (
-                                                <div className="text-xs space-y-1 pt-2 border-t border-border/50">
-                                                    <p className="font-semibold text-foreground">
-                                                        Rekening / E-Wallet
-                                                        Tujuan:
-                                                    </p>
-                                                    <p className="text-muted-foreground">
-                                                        {
-                                                            booking.refund
-                                                                .bankName
-                                                        }{" "}
-                                                        &middot;{" "}
-                                                        <span className="font-mono text-foreground">
-                                                            {
-                                                                booking.refund
-                                                                    .accountNumber
-                                                            }
-                                                        </span>{" "}
-                                                        (a.n.{" "}
-                                                        {
-                                                            booking.refund
-                                                                .accountHolderName
-                                                        }
-                                                        )
-                                                    </p>
-                                                    {booking.refund.status ===
-                                                        "PROCESSED" && (
-                                                        <div className="pt-2 text-emerald-600 space-y-0.5">
-                                                            <p>
-                                                                <strong>
-                                                                    Dana sudah
-                                                                    ditransfer
-                                                                </strong>{" "}
-                                                                (Ref:{" "}
-                                                                {
-                                                                    booking
-                                                                        .refund
-                                                                        .refundReference
-                                                                }
-                                                                )
-                                                            </p>
-                                                            {booking.refund
-                                                                .adminNote && (
-                                                                <p className="text-muted-foreground">
-                                                                    Catatan:{" "}
-                                                                    {
-                                                                        booking
-                                                                            .refund
-                                                                            .adminNote
-                                                                    }
-                                                                </p>
-                                                            )}
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            ) : (
-                                                <form
-                                                    onSubmit={
-                                                        handleRefundAccountSubmit
-                                                    }
-                                                    className="space-y-3 pt-2 border-t border-border/50"
-                                                >
-                                                    <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
-                                                        Lengkapi rekening bank
-                                                        atau e-wallet tujuan
-                                                        agar tim Admin kami
-                                                        dapat mentransfer dana
-                                                        refund Anda.
-                                                    </p>
-                                                    <div className="grid sm:grid-cols-3 gap-2.5">
-                                                        <div className="space-y-1">
-                                                            <Label className="text-xs">
-                                                                Bank / E-Wallet
-                                                                *
-                                                            </Label>
-                                                            <Input
-                                                                value={bankName}
-                                                                onChange={(e) =>
-                                                                    setBankName(
-                                                                        e.target
-                                                                            .value
-                                                                    )
-                                                                }
-                                                                placeholder="BCA / GoPay"
-                                                                required
-                                                            />
-                                                        </div>
-                                                        <div className="space-y-1">
-                                                            <Label className="text-xs">
-                                                                No. Rekening /
-                                                                HP *
-                                                            </Label>
-                                                            <Input
-                                                                value={
-                                                                    accountNumber
-                                                                }
-                                                                onChange={(e) =>
-                                                                    setAccountNumber(
-                                                                        e.target
-                                                                            .value
-                                                                    )
-                                                                }
-                                                                placeholder="1234567890"
-                                                                required
-                                                            />
-                                                        </div>
-                                                        <div className="space-y-1">
-                                                            <Label className="text-xs">
-                                                                Atas Nama *
-                                                            </Label>
-                                                            <Input
-                                                                value={
-                                                                    accountHolderName
-                                                                }
-                                                                onChange={(e) =>
-                                                                    setAccountHolderName(
-                                                                        e.target
-                                                                            .value
-                                                                    )
-                                                                }
-                                                                placeholder="Nama Pemilik"
-                                                                required
-                                                            />
-                                                        </div>
-                                                    </div>
-                                                    <Button
-                                                        type="submit"
-                                                        size="sm"
-                                                        disabled={
-                                                            submitRefundAccountMutation.isPending
-                                                        }
-                                                        className="rounded-xl"
-                                                    >
-                                                        {submitRefundAccountMutation.isPending
-                                                            ? "Menyimpan..."
-                                                            : "Simpan Rekening Tujuan Refund"}
-                                                    </Button>
-                                                </form>
-                                            )}
-                                        </div>
-                                    )}
-                                </CardContent>
-                            </Card>
+                            <BookingRefundCard
+                                cancelledByRole={booking.cancelledByRole}
+                                cancelledAt={booking.cancelledAt}
+                                cancellationReason={booking.cancellationReason}
+                                refund={booking.refund}
+                                bankName={bankName}
+                                accountNumber={accountNumber}
+                                accountHolderName={accountHolderName}
+                                onBankNameChange={setBankName}
+                                onAccountNumberChange={setAccountNumber}
+                                onAccountHolderNameChange={setAccountHolderName}
+                                onSubmitRefundAccount={
+                                    handleRefundAccountSubmit
+                                }
+                                isSubmittingRefundAccount={
+                                    submitRefundAccountMutation.isPending
+                                }
+                            />
                         )}
 
-                        {/* Active Pending Reschedule Banner */}
                         {pendingReschedule && (
-                            <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-5 space-y-3">
-                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                    <div className="flex items-center gap-2.5">
-                                        <CalendarClock className="h-5 w-5 text-amber-600 shrink-0" />
-                                        <div>
-                                            <h3 className="font-semibold text-sm">
-                                                Pengajuan Perubahan Jadwal
-                                                Sedang Diproses
-                                            </h3>
-                                            <p className="text-xs text-muted-foreground">
-                                                Menunggu persetujuan Mitra.
-                                                Jadwal lama tetap berlaku hingga
-                                                disetujui.
-                                            </p>
-                                        </div>
-                                    </div>
-                                    <AlertDialog>
-                                        <AlertDialogTrigger asChild>
-                                            <Button
-                                                size="sm"
-                                                variant="outline"
-                                                disabled={
-                                                    cancelRescheduleMutation.isPending
-                                                }
-                                                className="rounded-xl text-xs"
-                                            >
-                                                Batalkan Pengajuan
-                                            </Button>
-                                        </AlertDialogTrigger>
-                                        <AlertDialogContent>
-                                            <AlertDialogHeader>
-                                                <AlertDialogTitle>
-                                                    Batalkan Pengajuan Ubah
-                                                    Jadwal?
-                                                </AlertDialogTitle>
-                                                <AlertDialogDescription>
-                                                    Pengajuan ke{" "}
-                                                    {formatDate(
-                                                        pendingReschedule.newBookingDate
-                                                    )}{" "}
-                                                    pukul{" "}
-                                                    {formatTime(
-                                                        pendingReschedule.newStartTime
-                                                    )}{" "}
-                                                    –{" "}
-                                                    {formatTime(
-                                                        pendingReschedule.newEndTime
-                                                    )}{" "}
-                                                    akan dibatalkan dan jadwal
-                                                    awal Anda tetap berlaku.
-                                                </AlertDialogDescription>
-                                            </AlertDialogHeader>
-                                            <AlertDialogFooter>
-                                                <AlertDialogCancel>
-                                                    Tutup
-                                                </AlertDialogCancel>
-                                                <AlertDialogAction
-                                                    onClick={() =>
-                                                        cancelRescheduleMutation.mutate(
-                                                            pendingReschedule.id
-                                                        )
-                                                    }
-                                                >
-                                                    Ya, Batalkan Pengajuan
-                                                </AlertDialogAction>
-                                            </AlertDialogFooter>
-                                        </AlertDialogContent>
-                                    </AlertDialog>
-                                </div>
-                                <div className="rounded-xl bg-background/80 border border-border/60 p-3 text-xs flex flex-wrap items-center gap-2">
-                                    <span className="text-muted-foreground">
-                                        Jadwal baru yang diajukan:
-                                    </span>
-                                    <span className="font-semibold text-foreground">
-                                        {formatDate(
-                                            pendingReschedule.newBookingDate
-                                        )}{" "}
-                                        &middot;{" "}
-                                        {formatTime(
-                                            pendingReschedule.newStartTime
-                                        )}{" "}
-                                        –{" "}
-                                        {formatTime(
-                                            pendingReschedule.newEndTime
-                                        )}
-                                    </span>
-                                </div>
-                                {pendingReschedule.reason && (
-                                    <p className="text-xs text-muted-foreground">
-                                        <strong>Alasan Anda:</strong>{" "}
-                                        {pendingReschedule.reason}
-                                    </p>
-                                )}
-                            </div>
+                            <PendingRescheduleBanner
+                                pendingReschedule={pendingReschedule}
+                                isCancelling={
+                                    cancelRescheduleMutation.isPending
+                                }
+                                onCancelRequest={(id) =>
+                                    cancelRescheduleMutation.mutate(id)
+                                }
+                            />
                         )}
 
                         {/* Reschedule Eligibility Hint */}
@@ -907,9 +407,9 @@ export default function BookingDetailPage({
                             </CardHeader>
                             <CardContent className="p-6 grid gap-6 sm:grid-cols-2">
                                 <div className="space-y-1.5">
-                                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                                         Tempat Olahraga
-                                    </label>
+                                    </p>
                                     <p className="font-bold text-lg">
                                         {booking.field.venue.name}
                                     </p>
@@ -924,9 +424,9 @@ export default function BookingDetailPage({
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                                         Lapangan
-                                    </label>
+                                    </p>
                                     <p className="font-bold text-lg">
                                         {booking.field.name}
                                     </p>
@@ -953,9 +453,9 @@ export default function BookingDetailPage({
 
                             <CardContent className="p-6 grid gap-6 sm:grid-cols-2">
                                 <div className="space-y-2">
-                                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                                         Jadwal Bermain
-                                    </label>
+                                    </p>
                                     <div className="flex items-center gap-2.5 text-sm">
                                         <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
                                             <Calendar className="h-4 w-4" />
@@ -968,7 +468,7 @@ export default function BookingDetailPage({
                                         <div className="h-8 w-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
                                             <Clock className="h-4 w-4" />
                                         </div>
-                                        <span className="font-semibold">
+                                        <span className="font-semibold tabular-nums">
                                             {formatTime(booking.startTime)} –{" "}
                                             {formatTime(booking.endTime)}
                                         </span>
@@ -976,9 +476,9 @@ export default function BookingDetailPage({
                                 </div>
 
                                 <div className="space-y-2">
-                                    <label className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                                         Informasi Pembayaran
-                                    </label>
+                                    </p>
                                     <div className="flex items-center gap-2.5 text-sm">
                                         <div className="h-8 w-8 rounded-lg bg-muted flex items-center justify-center shrink-0 text-muted-foreground">
                                             <Wallet className="h-4 w-4" />
@@ -1005,13 +505,13 @@ export default function BookingDetailPage({
 
                         {/* Review Section */}
                         {booking.review && (
-                            <div className="bg-yellow-500/5 border border-yellow-500/20 rounded-2xl p-6">
+                            <div className="bg-status-warning/10 border border-status-warning/25 rounded-2xl p-6">
                                 <div className="flex items-center gap-3 mb-3">
                                     <StarRating
                                         rating={booking.review.rating}
                                         size={20}
                                     />
-                                    <span className="font-semibold text-yellow-700 dark:text-yellow-500">
+                                    <span className="font-semibold text-status-warning">
                                         Ulasan Anda
                                     </span>
                                 </div>
@@ -1023,98 +523,12 @@ export default function BookingDetailPage({
                             </div>
                         )}
 
-                        {/* Reschedule History Section */}
-                        {rescheduleRequests.length > 0 && (
-                            <Card className="border-border/60 shadow-sm rounded-2xl py-0 overflow-hidden">
-                                <CardHeader className="bg-muted/30 border-b border-border/50 py-4 px-6">
-                                    <CardTitle className="text-base font-semibold flex items-center gap-2">
-                                        <CalendarClock className="h-5 w-5 text-primary" />
-                                        Riwayat Perubahan Jadwal
-                                    </CardTitle>
-                                </CardHeader>
-                                <CardContent className="p-6 space-y-3">
-                                    {rescheduleRequests.map((req) => {
-                                        const meta = RESCHEDULE_STATUS_META[
-                                            req.status
-                                        ] ?? {
-                                            label: req.status,
-                                            tone: "neutral" as const,
-                                        };
-                                        return (
-                                            <div
-                                                key={req.id}
-                                                className="rounded-xl border border-border/60 p-3.5 text-sm space-y-2"
-                                            >
-                                                <div className="flex items-center justify-between gap-2">
-                                                    <StatusBadge
-                                                        label={meta.label}
-                                                        tone={meta.tone}
-                                                        dot
-                                                    />
-                                                    <span className="text-xs text-muted-foreground">
-                                                        {formatDate(
-                                                            req.createdAt
-                                                        )}
-                                                    </span>
-                                                </div>
-                                                <div className="flex flex-wrap items-center gap-2 text-xs">
-                                                    <span className="text-muted-foreground">
-                                                        {formatDate(
-                                                            req.oldBookingDate
-                                                        )}{" "}
-                                                        (
-                                                        {formatTime(
-                                                            req.oldStartTime
-                                                        )}
-                                                        –
-                                                        {formatTime(
-                                                            req.oldEndTime
-                                                        )}
-                                                        )
-                                                    </span>
-                                                    <ArrowRight className="h-3.5 w-3.5 text-primary shrink-0" />
-                                                    <span className="font-semibold">
-                                                        {formatDate(
-                                                            req.newBookingDate
-                                                        )}{" "}
-                                                        (
-                                                        {formatTime(
-                                                            req.newStartTime
-                                                        )}
-                                                        –
-                                                        {formatTime(
-                                                            req.newEndTime
-                                                        )}
-                                                        )
-                                                    </span>
-                                                </div>
-                                                {req.reason && (
-                                                    <p className="text-xs text-muted-foreground">
-                                                        <strong>Alasan:</strong>{" "}
-                                                        {req.reason}
-                                                    </p>
-                                                )}
-                                                {req.status === "REJECTED" &&
-                                                    req.rejectionReason && (
-                                                        <p className="text-xs text-destructive">
-                                                            <strong>
-                                                                Alasan
-                                                                Penolakan Mitra:
-                                                            </strong>{" "}
-                                                            {
-                                                                req.rejectionReason
-                                                            }
-                                                        </p>
-                                                    )}
-                                            </div>
-                                        );
-                                    })}
-                                </CardContent>
-                            </Card>
-                        )}
+                        <RescheduleHistoryCard
+                            rescheduleRequests={rescheduleRequests}
+                        />
                     </div>
 
-                    {/* Sidebar / Summary & QR Ticket */}
+                    {/* Sidebar: QR Ticket & Payment Summary */}
                     <div className="space-y-6">
                         {(booking.status === "CONFIRMED" ||
                             booking.status === "COMPLETED") && (
@@ -1134,7 +548,7 @@ export default function BookingDetailPage({
                                         />
                                     </div>
                                     {booking.checkedInAt ? (
-                                        <div className="w-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-xs p-3 rounded-xl border border-emerald-500/20 font-medium flex items-center justify-center gap-2">
+                                        <div className="w-full bg-status-success/10 text-status-success text-xs p-3 rounded-xl border border-status-success/25 font-medium flex items-center justify-center gap-2 tabular-nums">
                                             <CheckCircle2 className="h-4 w-4 shrink-0" />
                                             <span>
                                                 Sudah Check-In pada{" "}
@@ -1282,31 +696,27 @@ export default function BookingDetailPage({
                                 </CardTitle>
                             </CardHeader>
                             <CardContent className="p-6 space-y-4">
-                                {booking.priceBreakdown &&
-                                Array.isArray(booking.priceBreakdown) &&
-                                booking.priceBreakdown.length > 0 ? (
+                                {priceBreakdown.length > 0 ? (
                                     <div className="space-y-2">
-                                        {booking.priceBreakdown.map(
-                                            (item: any, idx: number) => (
-                                                <div
-                                                    key={idx}
-                                                    className="flex justify-between items-center text-xs"
-                                                >
-                                                    <span className="text-muted-foreground">
-                                                        {item.startTime} –{" "}
-                                                        {item.endTime}
-                                                        {item.tierName
-                                                            ? ` (${item.tierName})`
-                                                            : ""}
-                                                    </span>
-                                                    <span className="font-medium tabular-nums">
-                                                        {formatPrice(
-                                                            item.pricePerHour
-                                                        )}
-                                                    </span>
-                                                </div>
-                                            )
-                                        )}
+                                        {priceBreakdown.map((item, idx) => (
+                                            <div
+                                                key={idx}
+                                                className="flex justify-between items-center text-xs"
+                                            >
+                                                <span className="text-muted-foreground tabular-nums">
+                                                    {item.startTime} –{" "}
+                                                    {item.endTime}
+                                                    {item.tierName
+                                                        ? ` (${item.tierName})`
+                                                        : ""}
+                                                </span>
+                                                <span className="font-medium tabular-nums">
+                                                    {formatPrice(
+                                                        item.pricePerHour
+                                                    )}
+                                                </span>
+                                            </div>
+                                        ))}
                                     </div>
                                 ) : (
                                     <div className="flex justify-between items-center text-sm">
@@ -1344,7 +754,6 @@ export default function BookingDetailPage({
                                     booking.payment?.status === "PENDING" && (
                                         <Button
                                             onClick={handlePayment}
-                                            disabled={isPaymentLoading}
                                             className="w-full h-11 rounded-xl shadow-md shadow-primary/20"
                                         >
                                             Bayar Sekarang{" "}
@@ -1370,92 +779,22 @@ export default function BookingDetailPage({
                 currentTotalPrice={booking.totalPrice}
             />
 
-            {/* Paid Booking Cancellation & Refund Dialog */}
-            <Dialog
+            <BookingPaidCancelDialog
                 open={paidCancelOpen}
-                onOpenChange={(open) => !open && setPaidCancelOpen(false)}
-            >
-                <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>Batalkan &amp; Ajukan Refund</DialogTitle>
-                        <DialogDescription>
-                            Anda berhak atas pengembalian dana penuh (100%
-                            sebesar{" "}
-                            <strong>{formatPrice(booking.totalPrice)}</strong>)
-                            karena pembatalan dilakukan minimal{" "}
-                            {formatRefundDeadlineHours(
-                                refundDeadlineHoursSnapshot
-                            )}{" "}
-                            sebelum jadwal bermain.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-4">
-                        <div className="space-y-1.5">
-                            <Label>Bank atau E-Wallet Tujuan Refund *</Label>
-                            <Input
-                                value={bankName}
-                                onChange={(e) => setBankName(e.target.value)}
-                                placeholder="Contoh: BCA, Mandiri, BRI, GoPay, DANA"
-                            />
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label>Nomor Rekening / Nomor E-Wallet *</Label>
-                            <Input
-                                value={accountNumber}
-                                onChange={(e) =>
-                                    setAccountNumber(e.target.value)
-                                }
-                                placeholder="Contoh: 1234567890"
-                            />
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label>Nama Pemilik Rekening *</Label>
-                            <Input
-                                value={accountHolderName}
-                                onChange={(e) =>
-                                    setAccountHolderName(e.target.value)
-                                }
-                                placeholder="Nama sesuai rekening"
-                            />
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label>Alasan Pembatalan (Opsional)</Label>
-                            <Textarea
-                                value={cancelReason}
-                                onChange={(e) =>
-                                    setCancelReason(e.target.value)
-                                }
-                                placeholder="Contoh: Rencana bermain dibatalkan oleh tim."
-                                rows={2}
-                                maxLength={500}
-                            />
-                        </div>
-                    </div>
-                    <DialogFooter>
-                        <Button
-                            variant="outline"
-                            onClick={() => setPaidCancelOpen(false)}
-                            disabled={cancelMutation.isPending}
-                        >
-                            Tutup
-                        </Button>
-                        <Button
-                            variant="destructive"
-                            onClick={handlePaidCancelSubmit}
-                            disabled={
-                                !bankName.trim() ||
-                                !accountNumber.trim() ||
-                                !accountHolderName.trim() ||
-                                cancelMutation.isPending
-                            }
-                        >
-                            {cancelMutation.isPending
-                                ? "Memproses..."
-                                : "Batalkan & Ajukan Refund"}
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                onClose={() => setPaidCancelOpen(false)}
+                totalPrice={booking.totalPrice}
+                refundDeadlineHours={refundDeadlineHoursSnapshot}
+                bankName={bankName}
+                accountNumber={accountNumber}
+                accountHolderName={accountHolderName}
+                cancelReason={cancelReason}
+                onBankNameChange={setBankName}
+                onAccountNumberChange={setAccountNumber}
+                onAccountHolderNameChange={setAccountHolderName}
+                onCancelReasonChange={setCancelReason}
+                onSubmit={handlePaidCancelSubmit}
+                isPending={cancelMutation.isPending}
+            />
         </div>
     );
 }

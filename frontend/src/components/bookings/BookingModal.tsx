@@ -24,6 +24,7 @@ import {
 } from "@/hooks/useBookings";
 import { useRouter } from "next/navigation";
 import { cn, formatPrice } from "@/lib/utils";
+import { loadMidtransSnapScript } from "@/lib/midtrans";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
 import { Calendar } from "@/components/ui/calendar";
@@ -74,7 +75,7 @@ export function BookingModal({
     initialDate,
     initialTime = null,
 }: BookingModalProps) {
-    const [nowTime] = useState<Date>(() => new Date());
+    const [nowTime, setNowTime] = useState<Date>(() => new Date());
     const todayStr = format(nowTime, "yyyy-MM-dd");
     const tomorrowDate = addDays(nowTime, 1);
     const tomorrowStr = format(tomorrowDate, "yyyy-MM-dd");
@@ -86,6 +87,7 @@ export function BookingModal({
         initialTime
     );
     const [duration, setDuration] = useState(1);
+    const [prevOpen, setPrevOpen] = useState(false);
 
     const router = useRouter();
     const { user } = useAuth();
@@ -93,13 +95,16 @@ export function BookingModal({
     const actualIsOpen =
         controlledIsOpen !== undefined ? controlledIsOpen : isOpen;
 
-    useEffect(() => {
+    if (actualIsOpen !== prevOpen) {
+        setPrevOpen(actualIsOpen);
         if (actualIsOpen) {
-            setSelectedDate(initialDate || todayStr);
+            const freshNow = new Date();
+            setNowTime(freshNow);
+            setSelectedDate(initialDate || format(freshNow, "yyyy-MM-dd"));
             setSelectedTime(initialTime ?? null);
             setDuration(1);
         }
-    }, [actualIsOpen, initialDate, initialTime, todayStr]);
+    }
 
     const {
         data: availabilityMeta,
@@ -107,7 +112,10 @@ export function BookingModal({
         refetch,
     } = useFieldAvailabilityMeta(fieldId, selectedDate);
 
-    const availabilitySlots = availabilityMeta?.slots || [];
+    const availabilitySlots = useMemo(
+        () => availabilityMeta?.slots || [],
+        [availabilityMeta?.slots]
+    );
     const availability = useMemo(
         () => availabilitySlots.map((s) => s.time),
         [availabilitySlots]
@@ -132,19 +140,7 @@ export function BookingModal({
     }, [actualIsOpen, selectedDate, refetch]);
 
     useEffect(() => {
-        const snapScript = "https://app.sandbox.midtrans.com/snap/snap.js";
-        const clientKey = process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY || "";
-        const existingScript = document.querySelector(
-            `script[src="${snapScript}"]`
-        );
-
-        if (!existingScript) {
-            const script = document.createElement("script");
-            script.src = snapScript;
-            script.setAttribute("data-client-key", clientKey);
-            script.async = true;
-            document.body.appendChild(script);
-        }
+        loadMidtransSnapScript();
     }, []);
 
     // Filter out past/lead-time slots on today
@@ -233,7 +229,7 @@ export function BookingModal({
         if (!user) {
             handleOpenChange(false);
             router.push(
-                `/login?callbackUrl=${encodeURIComponent(`/fields/${fieldId}`)}`
+                `/login?redirect=${encodeURIComponent(`/fields/${fieldId}`)}`
             );
             return;
         }
@@ -337,11 +333,18 @@ export function BookingModal({
                         {/* Left Column: Date, Duration & Time Slot Grid */}
                         <div className="md:col-span-7 p-5 sm:p-6 space-y-6">
                             {/* Date Selection */}
-                            <div className="space-y-2.5">
+                            <div
+                                role="group"
+                                aria-labelledby="booking-date-label"
+                                className="space-y-2.5"
+                            >
                                 <div className="flex items-center justify-between gap-2">
-                                    <label className="text-sm font-semibold text-foreground">
+                                    <span
+                                        id="booking-date-label"
+                                        className="text-sm font-semibold text-foreground"
+                                    >
                                         Tanggal Main
-                                    </label>
+                                    </span>
                                     <div className="flex items-center gap-1.5">
                                         <button
                                             type="button"
@@ -432,11 +435,18 @@ export function BookingModal({
                             </div>
 
                             {/* Duration Selector */}
-                            <div className="space-y-2.5">
+                            <div
+                                role="group"
+                                aria-labelledby="booking-duration-label"
+                                className="space-y-2.5"
+                            >
                                 <div className="flex items-center justify-between gap-2">
-                                    <label className="text-sm font-semibold text-foreground">
+                                    <span
+                                        id="booking-duration-label"
+                                        className="text-sm font-semibold text-foreground"
+                                    >
                                         Durasi Bermain
-                                    </label>
+                                    </span>
                                     {selectedTime && (
                                         <span className="text-xs text-muted-foreground tabular-nums">
                                             Maks. {maxDurationForSelectedTime}{" "}
@@ -501,11 +511,18 @@ export function BookingModal({
                             </div>
 
                             {/* Time Slots Grid */}
-                            <div className="space-y-3">
+                            <div
+                                role="group"
+                                aria-labelledby="booking-time-label"
+                                className="space-y-3"
+                            >
                                 <div className="flex items-center justify-between gap-2">
-                                    <label className="text-sm font-semibold text-foreground">
+                                    <span
+                                        id="booking-time-label"
+                                        className="text-sm font-semibold text-foreground"
+                                    >
                                         Pilih Jam Mulai
-                                    </label>
+                                    </span>
                                     {selectedTime && endTimeDisplay ? (
                                         <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary tabular-nums">
                                             {selectedTime} – {endTimeDisplay}

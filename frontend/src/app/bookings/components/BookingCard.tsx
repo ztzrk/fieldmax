@@ -225,8 +225,8 @@ export function BookingCard({ booking, onReview, isPast }: BookingCardProps) {
                                 className={cn(
                                     "inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full border",
                                     booking.refund.status === "PROCESSED"
-                                        ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
-                                        : "bg-amber-500/10 text-amber-600 border-amber-500/20"
+                                        ? STATUS_TONE_STYLES.success
+                                        : STATUS_TONE_STYLES.warning
                                 )}
                             >
                                 {booking.refund.status === "PROCESSED"
@@ -235,13 +235,23 @@ export function BookingCard({ booking, onReview, isPast }: BookingCardProps) {
                             </span>
                         )}
                         {hasPendingReschedule && (
-                            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-600 border border-amber-500/20">
+                            <span
+                                className={cn(
+                                    "inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full border",
+                                    STATUS_TONE_STYLES.warning
+                                )}
+                            >
                                 <CalendarClock className="w-3 h-3" />
                                 Pengajuan Ubah Jadwal
                             </span>
                         )}
                         {!hasPendingReschedule && hasRescheduled && (
-                            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-600 border border-blue-500/20">
+                            <span
+                                className={cn(
+                                    "inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-1 rounded-full border",
+                                    STATUS_TONE_STYLES.info
+                                )}
+                            >
                                 <CalendarClock className="w-3 h-3" />
                                 Jadwal Diubah
                             </span>
@@ -260,12 +270,17 @@ export function BookingCard({ booking, onReview, isPast }: BookingCardProps) {
                             </Button>
                         )}
                         {booking.review && (
-                            <div className="flex items-center gap-1.5 bg-yellow-500/10 px-3 py-1.5 rounded-full border border-yellow-500/20">
+                            <div
+                                className={cn(
+                                    "flex items-center gap-1.5 px-3 py-1.5 rounded-full border",
+                                    STATUS_TONE_STYLES.warning
+                                )}
+                            >
                                 <StarRating
                                     rating={booking.review.rating}
                                     size={12}
                                 />
-                                <span className="text-[10px] font-semibold text-yellow-700 dark:text-yellow-500 uppercase tracking-wide">
+                                <span className="text-[10px] font-semibold uppercase tracking-wide">
                                     Sudah Diulas
                                 </span>
                             </div>

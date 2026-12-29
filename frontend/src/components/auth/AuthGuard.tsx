@@ -1,7 +1,7 @@
 "use client";
 
 import { useAuth } from "@/context/AuthContext";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, ReactNode } from "react";
 import { FullScreenLoader } from "@/components/FullScreenLoader";
 
@@ -12,12 +12,16 @@ interface AuthGuardProps {
 export function AuthGuard({ children }: AuthGuardProps) {
     const { user, isLoading } = useAuth();
     const router = useRouter();
+    const pathname = usePathname();
 
     useEffect(() => {
         if (!isLoading && !user) {
-            router.push("/login");
+            const target = pathname
+                ? `/login?redirect=${encodeURIComponent(pathname)}`
+                : "/login";
+            router.replace(target);
         }
-    }, [user, isLoading, router]);
+    }, [user, isLoading, pathname, router]);
 
     if (isLoading) {
         return <FullScreenLoader />;

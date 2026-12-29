@@ -44,6 +44,7 @@ import {
 import { Form } from "@/components/ui/form";
 import { InputField } from "@/components/shared/form/InputField";
 import { TextareaField } from "@/components/shared/form/TextareaField";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 
 const ROLE_LABELS: Record<string, string> = {
     USER: "Pengguna",
@@ -163,9 +164,11 @@ export default function ProfilePage() {
                     <CardContent className="p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
                         <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
                             <div className="relative group shrink-0">
-                                <div
-                                    className="relative cursor-pointer rounded-full p-1 bg-background shadow-lg ring-2 ring-primary/20"
+                                <button
+                                    type="button"
+                                    className="relative cursor-pointer rounded-full p-1 bg-background shadow-lg ring-2 ring-primary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                                     onClick={handleAvatarClick}
+                                    aria-label="Ubah foto profil"
                                     title="Ubah foto profil"
                                 >
                                     <Avatar className="h-24 w-24 sm:h-28 sm:w-28">
@@ -184,17 +187,18 @@ export default function ProfilePage() {
                                         </AvatarFallback>
                                     </Avatar>
 
-                                    <div className="absolute bottom-0.5 right-0.5 bg-primary text-primary-foreground p-2 rounded-full shadow-md hover:bg-primary/90 transition-colors border-2 border-background">
+                                    <span className="absolute bottom-0.5 right-0.5 bg-primary text-primary-foreground p-2 rounded-full shadow-md group-hover:bg-primary/90 transition-colors border-2 border-background">
                                         {isUploading ? (
-                                            <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                                            <span className="block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
                                         ) : (
                                             <Camera className="h-4 w-4" />
                                         )}
-                                    </div>
-                                </div>
+                                    </span>
+                                </button>
                                 <input
                                     type="file"
                                     ref={fileInputRef}
+                                    aria-label="Unggah foto profil"
                                     className="hidden"
                                     accept="image/*"
                                     onChange={handleFileChange}
@@ -214,13 +218,13 @@ export default function ProfilePage() {
                                         <UserIcon className="h-3 w-3" />
                                         {ROLE_LABELS[user.role] || user.role}
                                     </Badge>
-                                    <Badge
-                                        variant="outline"
-                                        className="rounded-full gap-1.5 px-2.5 py-0.5 bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:text-emerald-400"
-                                    >
-                                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                        Akun Aktif
-                                    </Badge>
+                                    <StatusBadge
+                                        label="Akun Aktif"
+                                        tone="success"
+                                        dot
+                                        pulseDot
+                                        className="rounded-full px-2.5 py-0.5"
+                                    />
                                     <span className="text-muted-foreground text-sm">
                                         {user.email}
                                     </span>
@@ -301,7 +305,7 @@ export default function ProfilePage() {
                                 <Card className="rounded-2xl border-border/60 hover:border-primary/40 transition-all hover:shadow-md py-0 h-full">
                                     <CardContent className="p-4 flex items-center justify-between gap-2">
                                         <div className="flex items-center gap-3 min-w-0">
-                                            <div className="h-10 w-10 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center shrink-0">
+                                            <div className="h-10 w-10 rounded-xl bg-status-success/10 text-status-success flex items-center justify-center shrink-0">
                                                 <Trophy className="h-5 w-5" />
                                             </div>
                                             <div className="min-w-0">
@@ -322,7 +326,7 @@ export default function ProfilePage() {
                                 <Card className="rounded-2xl border-border/60 hover:border-primary/40 transition-all hover:shadow-md py-0 h-full">
                                     <CardContent className="p-4 flex items-center justify-between gap-2">
                                         <div className="flex items-center gap-3 min-w-0">
-                                            <div className="h-10 w-10 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0">
+                                            <div className="h-10 w-10 rounded-xl bg-status-warning/10 text-status-warning flex items-center justify-center shrink-0">
                                                 <MessageSquareWarning className="h-5 w-5" />
                                             </div>
                                             <div className="min-w-0">
@@ -422,12 +426,11 @@ export default function ProfilePage() {
                                         <ShieldCheck className="h-4 w-4" />
                                         Verifikasi
                                     </span>
-                                    <Badge
-                                        variant="outline"
-                                        className="rounded-full bg-emerald-500/10 text-emerald-600 border-emerald-500/20"
-                                    >
-                                        Terverifikasi
-                                    </Badge>
+                                    <StatusBadge
+                                        label="Terverifikasi"
+                                        tone="success"
+                                        className="rounded-full"
+                                    />
                                 </div>
                             </CardContent>
                         </Card>

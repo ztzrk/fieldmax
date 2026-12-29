@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { AxiosError } from "axios";
+import type { BackendErrorResponse } from "@/types/error";
 import {
     QrCode,
     Camera,
@@ -23,42 +25,63 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCheckInBooking } from "@/hooks/useBookings";
 import { formatDate, formatTime } from "@/lib/utils";
 
+interface CheckedInBookingResult {
+    user?: { fullName?: string };
+    field?: { name?: string };
+    bookingDate: string | Date;
+    startTime: string | Date;
+    endTime: string | Date;
+}
+
+interface QrScannerInstance {
+    stop: () => Promise<void>;
+    clear: () => void;
+}
+
 export function CheckInScannerDialog() {
     const [open, setOpen] = useState(false);
     const [mode, setMode] = useState<"camera" | "manual">("camera");
     const [manualCode, setManualCode] = useState("");
     const [cameraError, setCameraError] = useState<string | null>(null);
     const [scanError, setScanError] = useState<string | null>(null);
-    const [checkedInBooking, setCheckedInBooking] = useState<any>(null);
+    const [checkedInBooking, setCheckedInBooking] =
+        useState<CheckedInBookingResult | null>(null);
 
     const { mutate: checkIn, isPending } = useCheckInBooking();
-    const scannerRef = useRef<any>(null);
+    const scannerRef = useRef<QrScannerInstance | null>(null);
     const hasScannedRef = useRef(false);
 
-    const handleVerifyCode = (code: string) => {
-        if (!code.trim() || isPending) return;
-        setScanError(null);
-        checkIn(code.trim(), {
-            onSuccess: (res: any) => {
-                setCheckedInBooking(res?.data || res);
-                setManualCode("");
-            },
-            onError: (err: any) => {
-                const msg =
-                    err?.response?.data?.error?.message ||
-                    err?.response?.data?.message ||
-                    "Gagal melakukan check-in.";
-                setScanError(msg);
-            },
-        });
-    };
+    const handleVerifyCode = useCallback(
+        (code: string) => {
+            if (!code.trim() || isPending) return;
+            setScanError(null);
+            checkIn(code.trim(), {
+                onSuccess: (res: unknown) => {
+                    const wrapped = res as {
+                        data?: CheckedInBookingResult;
+                    };
+                    setCheckedInBooking(
+                        wrapped?.data || (res as CheckedInBookingResult)
+                    );
+                    setManualCode("");
+                },
+                onError: (err: AxiosError<BackendErrorResponse>) => {
+                    const msg =
+                        err?.response?.data?.error?.message ||
+                        err?.response?.data?.message ||
+                        "Gagal melakukan check-in.";
+                    setScanError(msg);
+                },
+            });
+        },
+        [checkIn, isPending]
+    );
 
     useEffect(() => {
         if (!open || mode !== "camera" || checkedInBooking || scanError) return;
 
         let cancelled = false;
         hasScannedRef.current = false;
-        setCameraError(null);
 
         async function startScanner() {
             try {
@@ -110,7 +133,7 @@ export function CheckInScannerDialog() {
                         // Ignore per-frame decode misses
                     }
                 );
-            } catch (err: any) {
+            } catch {
                 if (!cancelled) {
                     setCameraError(
                         "Kamera tidak tersedia atau izin ditolak. Gunakan tab Input Kode Manual."
@@ -137,7 +160,7 @@ export function CheckInScannerDialog() {
                 }
             }
         };
-    }, [open, mode, checkedInBooking, scanError]);
+    }, [open, mode, checkedInBooking, scanError, handleVerifyCode]);
 
     const handleOpenChange = (nextOpen: boolean) => {
         setOpen(nextOpen);
@@ -168,8 +191,8 @@ export function CheckInScannerDialog() {
 
                 {checkedInBooking ? (
                     <div className="space-y-4 py-2">
-                        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-3">
-                            <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400 font-semibold">
+                        <div className="rounded-xl border border-status-success/30 bg-status-success/10 p-4 space-y-3">
+                            <div className="flex items-center gap-2 text-status-success font-semibold">
                                 <CheckCircle2 className="h-5 w-5" />
                                 <span>Check-In Berhasil!</span>
                             </div>
@@ -227,7 +250,10 @@ export function CheckInScannerDialog() {
                 ) : (
                     <Tabs
                         value={mode}
-                        onValueChange={(v) => setMode(v as "camera" | "manual")}
+                        onValueChange={(v) => {
+                            setCameraError(null);
+                            setMode(v as "camera" | "manual");
+                        }}
                     >
                         <TabsList className="grid w-full grid-cols-2">
                             <TabsTrigger value="camera" className="gap-1.5">

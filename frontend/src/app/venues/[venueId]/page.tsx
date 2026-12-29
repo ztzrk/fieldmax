@@ -45,7 +45,7 @@ export default function VenueDetailPage() {
         return venue.fields.filter(
             (f) => !f.status || f.status === "APPROVED"
         );
-    }, [venue?.fields]);
+    }, [venue]);
 
     const sportTypesInVenue = useMemo(() => {
         const names = new Set<string>();

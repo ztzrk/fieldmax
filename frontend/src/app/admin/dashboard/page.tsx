@@ -50,12 +50,12 @@ export default function AdminDashboard() {
             (sum, item) => sum + item.count,
             0
         );
-    }, [stats?.bookingStatusBreakdown]);
+    }, [stats]);
 
     const maxSportFieldCount = useMemo(() => {
         if (!stats?.topSportTypes?.length) return 1;
         return Math.max(...stats.topSportTypes.map((s) => s.fieldCount), 1);
-    }, [stats?.topSportTypes]);
+    }, [stats]);
 
     if (isLoading) {
         return <DashboardSkeleton />;

@@ -6,33 +6,15 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { InputField } from "@/components/shared/form/InputField";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
     ForgotPasswordInput as ForgotPasswordSchema,
     forgotPasswordSchema,
 } from "@fieldmax/shared";
-import AuthService from "@/services/auth.service";
-import { useMutation } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { useRouter } from "next/navigation";
+import { useForgotPassword } from "@/hooks/auth.hooks";
+import { AuthLayout } from "@/components/auth/AuthLayout";
 
 export default function ForgotPasswordPage() {
-    const router = useRouter();
-
-    const { mutate: forgotPassword, isPending } = useMutation({
-        mutationFn: (email: string) => AuthService.forgotPassword(email),
-        onSuccess: () => {
-            toast.success(
-                "Email atur ulang kata sandi terkirim. Silakan periksa kotak masuk Anda."
-            );
-            router.push("/login"); // Redirect to login after success
-        },
-        onError: (error: any) => {
-            toast.error(
-                error.response?.data?.message || "Terjadi kesalahan"
-            );
-        },
-    });
+    const { mutate: forgotPassword, isPending } = useForgotPassword();
 
     const form = useForm<ForgotPasswordSchema>({
         resolver: zodResolver(forgotPasswordSchema),
@@ -44,47 +26,42 @@ export default function ForgotPasswordPage() {
     }
 
     return (
-        <div className="flex items-center justify-center min-h-screen relative px-4">
-            <Card className="w-full max-w-[380px]">
-                <CardHeader>
-                    <CardTitle>
-                        <h1 className="text-xl font-bold tracking-tight">
-                            Lupa Kata Sandi
-                        </h1>
-                    </CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <Form {...form}>
-                        <form
-                            onSubmit={form.handleSubmit(onSubmit)}
-                            className="space-y-8"
-                        >
-                            <InputField
-                                control={form.control}
-                                name="email"
-                                label="Email"
-                                placeholder="nama@contoh.com"
-                                required
-                            />
-                            <Button
-                                type="submit"
-                                className="w-full"
-                                disabled={isPending}
-                            >
-                                {isPending ? "Memproses..." : "Atur Ulang Kata Sandi"}
-                            </Button>
-                        </form>
-                    </Form>
-                </CardContent>
-                <div className="p-6 pt-0 flex flex-col items-center gap-4">
-                    <Link
-                        href="/login"
-                        className="text-sm text-muted-foreground hover:underline"
+        <AuthLayout
+            title="Lupa Kata Sandi"
+            description="Masukkan alamat email terdaftar untuk menerima tautan atur ulang kata sandi"
+            quote="Setiap langkah kecil untuk kembali ke lapangan adalah awal dari kemenangan berikutnya."
+            author="FieldMax"
+        >
+            <Form {...form}>
+                <form
+                    onSubmit={form.handleSubmit(onSubmit)}
+                    className="space-y-6"
+                >
+                    <InputField
+                        control={form.control}
+                        name="email"
+                        label="Email"
+                        placeholder="nama@contoh.com"
+                        required
+                    />
+                    <Button
+                        type="submit"
+                        className="w-full h-11"
+                        disabled={isPending}
                     >
-                        Kembali ke Login
-                    </Link>
-                </div>
-            </Card>
-        </div>
+                        {isPending ? "Memproses..." : "Kirim Tautan Atur Ulang"}
+                    </Button>
+                </form>
+            </Form>
+
+            <p className="text-center text-sm text-muted-foreground">
+                <Link
+                    href="/login"
+                    className="hover:text-primary underline underline-offset-4"
+                >
+                    Kembali ke Halaman Masuk
+                </Link>
+            </p>
+        </AuthLayout>
     );
 }

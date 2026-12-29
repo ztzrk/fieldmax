@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import {
@@ -73,8 +73,12 @@ export function CreateReportForm({ onSuccess }: CreateReportFormProps) {
         },
     });
 
-    const subjectValue = form.watch("subject") ?? "";
-    const selectedCategory = form.watch("category");
+    const subjectValue =
+        useWatch({ control: form.control, name: "subject" }) ?? "";
+    const selectedCategory = useWatch({
+        control: form.control,
+        name: "category",
+    });
 
     async function onSubmit(values: z.infer<typeof createReportSchema>) {
         try {

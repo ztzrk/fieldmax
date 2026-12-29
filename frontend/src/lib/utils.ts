@@ -26,7 +26,7 @@ export function deduplicateById<T extends { id: string }>(items: T[]): T[] {
     });
 }
 
-export function formatCurrency(amount: number) {
+export function formatCurrency(amount: number): string {
     return new Intl.NumberFormat("id-ID", {
         style: "currency",
         currency: "IDR",
@@ -36,12 +36,7 @@ export function formatCurrency(amount: number) {
 }
 
 export function formatPrice(price: number): string {
-    return new Intl.NumberFormat("id-ID", {
-        style: "currency",
-        currency: "IDR",
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-    }).format(price);
+    return formatCurrency(price);
 }
 
 export function formatDate(

@@ -16,9 +16,13 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect } from "react";
 
 function LoginForm() {
-    const { mutate: login, isPending } = useLogin();
     const searchParams = useSearchParams();
     const emailParam = searchParams.get("email") || "";
+    const redirectParam =
+        searchParams.get("redirect") || searchParams.get("callbackUrl");
+    const isExpired = searchParams.get("expired") === "1";
+
+    const { mutate: login, isPending } = useLogin(redirectParam);
 
     const form = useForm<LoginFormSchema>({
         resolver: zodResolver(loginFormSchema),
@@ -39,10 +43,20 @@ function LoginForm() {
         <AuthLayout
             title="Selamat Datang Kembali"
             description="Masukkan email dan kata sandi untuk masuk ke akun Anda"
-            quote="Talent wins games, but teamwork and intelligence win championships."
+            quote="Bakat memenangkan pertandingan, tetapi kerja sama tim dan kecerdasan memenangkan kejuaraan."
             author="Michael Jordan"
             imageSrc="https://images.unsplash.com/photo-1541534741688-6078c6bfb5c5?q=80&w=2069&auto=format&fit=crop"
         >
+            {isExpired && (
+                <div
+                    role="status"
+                    className="rounded-xl border border-status-warning/30 bg-status-warning/10 px-3.5 py-2.5 text-xs font-medium text-status-warning"
+                >
+                    Sesi Anda telah berakhir. Silakan masuk kembali untuk
+                    melanjutkan.
+                </div>
+            )}
+
             <Form {...form}>
                 <form
                     onSubmit={form.handleSubmit(onSubmit)}
@@ -52,7 +66,7 @@ function LoginForm() {
                         control={form.control}
                         name="email"
                         label="Email"
-                        placeholder="name@example.com"
+                        placeholder="nama@contoh.com"
                         required
                     />
                     <InputField
