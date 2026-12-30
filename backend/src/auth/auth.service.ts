@@ -43,20 +43,24 @@ export class AuthService {
 
         const { confirmPassword, ...restUserData } = userData;
 
-        const createdUser = await prisma.user.create({
-            data: {
-                ...restUserData,
-                password: hashedPassword,
-                isVerified: false,
-            },
-        });
+        const createdUser = await prisma.$transaction(async (tx) => {
+            const user = await tx.user.create({
+                data: {
+                    ...restUserData,
+                    password: hashedPassword,
+                    isVerified: false,
+                },
+            });
 
-        await prisma.verificationToken.create({
-            data: {
-                identifier: createdUser.email,
-                token: verificationCode,
-                expires: verificationCodeExpiresAt,
-            },
+            await tx.verificationToken.create({
+                data: {
+                    identifier: user.email,
+                    token: verificationCode,
+                    expires: verificationCodeExpiresAt,
+                },
+            });
+
+            return user;
         });
 
         await sendVerificationEmail(createdUser.email, verificationCode);
@@ -127,19 +131,20 @@ export class AuthService {
             throw new ValidationError("Invalid or expired verification code.");
         }
 
-        await prisma.user.update({
-            where: { id: user.id },
-            data: { isVerified: true },
-        });
-
-        await prisma.verificationToken.delete({
-            where: {
-                identifier_token: {
-                    identifier: email,
-                    token: code,
+        await prisma.$transaction([
+            prisma.user.update({
+                where: { id: user.id },
+                data: { isVerified: true },
+            }),
+            prisma.verificationToken.delete({
+                where: {
+                    identifier_token: {
+                        identifier: email,
+                        token: code,
+                    },
                 },
-            },
-        });
+            }),
+        ]);
     }
 
     public async resendCode(email: string): Promise<void> {

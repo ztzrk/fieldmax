@@ -1,5 +1,6 @@
 import nodemailer from "nodemailer";
 import { config } from "../config/env";
+import { logger } from "../utils/logger";
 
 const transporter = nodemailer.createTransport({
     service: "gmail",
@@ -44,7 +45,7 @@ export const sendPasswordResetEmail = async (email: string, token: string) => {
             <p>If you didn't request this, please ignore this email.</p>
         `,
     };
-    console.log(`[MAILER] Sending password reset email to: ${email}`);
+    logger.info(`[MAILER] Sending password reset email to: ${email}`);
     await transporter.sendMail(message);
 };
 
@@ -57,6 +58,9 @@ export const sendReportReplyEmail = async (
 ) => {
     const reportLink = `${config.FRONTEND_URL}/reports/${reportId}`;
     const shortId = reportId.slice(0, 8);
+    const safeFullName = escapeHtml(fullName);
+    const safeSubject = escapeHtml(subject);
+    const safeReplyHtml = escapeHtml(replyMessage).replace(/\n/g, "<br/>");
 
     const message = {
         from: config.SMTP_FROM,
@@ -66,10 +70,10 @@ export const sendReportReplyEmail = async (
         html: `
             <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1f2937;">
                 <h3>Balasan Baru untuk Tiket Bantuan #${shortId}</h3>
-                <p>Halo <strong>${fullName}</strong>,</p>
-                <p>Tim dukungan FieldMax telah membalas laporan Anda berjudul <strong>${subject}</strong>:</p>
+                <p>Halo <strong>${safeFullName}</strong>,</p>
+                <p>Tim dukungan FieldMax telah membalas laporan Anda berjudul <strong>${safeSubject}</strong>:</p>
                 <blockquote style="border-left: 4px solid #2563eb; padding-left: 12px; margin: 16px 0; color: #374151;">
-                    ${replyMessage.replace(/\n/g, "<br/>")}
+                    ${safeReplyHtml}
                 </blockquote>
                 <p>
                     <a href="${reportLink}" style="display: inline-block; padding: 10px 18px; background-color: #2563eb; color: #ffffff; text-decoration: none; border-radius: 6px;">
@@ -90,6 +94,8 @@ export const sendReportResolvedEmail = async (
 ) => {
     const reportLink = `${config.FRONTEND_URL}/reports/${reportId}`;
     const shortId = reportId.slice(0, 8);
+    const safeFullName = escapeHtml(fullName);
+    const safeSubject = escapeHtml(subject);
 
     const message = {
         from: config.SMTP_FROM,
@@ -99,8 +105,8 @@ export const sendReportResolvedEmail = async (
         html: `
             <div style="font-family: Arial, sans-serif; line-height: 1.6; color: #1f2937;">
                 <h3>Tiket Bantuan #${shortId} Telah Diselesaikan</h3>
-                <p>Halo <strong>${fullName}</strong>,</p>
-                <p>Laporan Anda berjudul <strong>${subject}</strong> telah ditandai selesai oleh tim dukungan FieldMax.</p>
+                <p>Halo <strong>${safeFullName}</strong>,</p>
+                <p>Laporan Anda berjudul <strong>${safeSubject}</strong> telah ditandai selesai oleh tim dukungan FieldMax.</p>
                 <p>
                     <a href="${reportLink}" style="display: inline-block; padding: 10px 18px; background-color: #059669; color: #ffffff; text-decoration: none; border-radius: 6px;">
                         Lihat Detail Laporan

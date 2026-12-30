@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import prisma from "../db";
+import { sendError } from "../utils/response";
 
 export const canManageVenue = async (
     req: Request,
@@ -11,7 +12,7 @@ export const canManageVenue = async (
         const venueId = req.params.id || req.params.venueId;
 
         if (!user) {
-            res.status(401).json({ message: "Not authenticated" });
+            sendError(res, "Not authenticated", "UNAUTHORIZED", 401);
             return;
         }
 
@@ -22,7 +23,7 @@ export const canManageVenue = async (
 
         if (user.role === "RENTER") {
             if (!venueId) {
-                res.status(400).json({ message: "Venue ID is required" });
+                sendError(res, "Venue ID is required", "VALIDATION_ERROR", 400);
                 return;
             }
             const venue = await prisma.venue.findUnique({
@@ -36,7 +37,12 @@ export const canManageVenue = async (
             }
         }
 
-        res.status(403).json({ message: "Forbidden: You do not have permission to manage this venue" });
+        sendError(
+            res,
+            "Forbidden: You do not have permission to manage this venue",
+            "FORBIDDEN",
+            403
+        );
     } catch (e) {
         next(e);
     }
@@ -52,14 +58,17 @@ export const isVenueOwner = async (
         const venueId = req.params.id || req.params.venueId;
 
         if (!user || user.role !== "RENTER") {
-            res.status(403).json({
-                message: "Forbidden: Requires Renter role",
-            });
+            sendError(
+                res,
+                "Forbidden: Requires Renter role",
+                "FORBIDDEN",
+                403
+            );
             return;
         }
 
         if (!venueId) {
-            res.status(400).json({ message: "Venue ID is required" });
+            sendError(res, "Venue ID is required", "VALIDATION_ERROR", 400);
             return;
         }
 
@@ -71,7 +80,12 @@ export const isVenueOwner = async (
         if (venue && user && venue.renterId === user.id) {
             next();
         } else {
-            res.status(403).json({ message: "Forbidden: You do not own this venue" });
+            sendError(
+                res,
+                "Forbidden: You do not own this venue",
+                "FORBIDDEN",
+                403
+            );
         }
     } catch (error) {
         next(error);
@@ -88,7 +102,7 @@ export const canCreateFieldInVenue = async (
         const venueId = req.body.venueId;
 
         if (!user) {
-            res.status(401).json({ message: "Not authenticated" });
+            sendError(res, "Not authenticated", "UNAUTHORIZED", 401);
             return;
         }
 
@@ -99,7 +113,7 @@ export const canCreateFieldInVenue = async (
 
         if (user.role === "RENTER") {
             if (!venueId) {
-                res.status(400).json({ message: "Venue ID is required" });
+                sendError(res, "Venue ID is required", "VALIDATION_ERROR", 400);
                 return;
             }
 
@@ -114,7 +128,12 @@ export const canCreateFieldInVenue = async (
             }
         }
 
-        res.status(403).json({ message: "Forbidden: You do not own the target venue" });
+        sendError(
+            res,
+            "Forbidden: You do not own the target venue",
+            "FORBIDDEN",
+            403
+        );
     } catch (error) {
         next(error);
     }
@@ -130,7 +149,7 @@ export const canManageField = async (
         const fieldId = req.params.id || req.params.fieldId;
 
         if (!user) {
-            res.status(401).json({ message: "Not authenticated" });
+            sendError(res, "Not authenticated", "UNAUTHORIZED", 401);
             return;
         }
 
@@ -141,7 +160,7 @@ export const canManageField = async (
 
         if (user.role === "RENTER") {
             if (!fieldId) {
-                res.status(400).json({ message: "Field ID is required" });
+                sendError(res, "Field ID is required", "VALIDATION_ERROR", 400);
                 return;
             }
             const field = await prisma.field.findUnique({
@@ -153,9 +172,14 @@ export const canManageField = async (
                 next();
                 return;
             }
-            res.status(403).json({ message: "Forbidden: You do not own this field" });
+            sendError(
+                res,
+                "Forbidden: You do not own this field",
+                "FORBIDDEN",
+                403
+            );
         } else {
-            res.status(403).json({ message: "Forbidden" });
+            sendError(res, "Forbidden", "FORBIDDEN", 403);
         }
     } catch (error) {
         next(error);
@@ -172,7 +196,7 @@ export const canManageVenuePhoto = async (
         const photoId = req.params.photoId;
 
         if (!user) {
-            res.status(401).json({ message: "Not authenticated" });
+            sendError(res, "Not authenticated", "UNAUTHORIZED", 401);
             return;
         }
 
@@ -183,7 +207,7 @@ export const canManageVenuePhoto = async (
 
         if (user.role === "RENTER") {
             if (!photoId) {
-                res.status(400).json({ message: "Photo ID is required" });
+                sendError(res, "Photo ID is required", "VALIDATION_ERROR", 400);
                 return;
             }
 
@@ -198,7 +222,12 @@ export const canManageVenuePhoto = async (
             }
         }
 
-        res.status(403).json({ message: "Forbidden: You do not own this photo" });
+        sendError(
+            res,
+            "Forbidden: You do not own this photo",
+            "FORBIDDEN",
+            403
+        );
     } catch (error) {
         next(error);
     }
@@ -214,7 +243,7 @@ export const canManageFieldPhoto = async (
         const photoId = req.params.photoId;
 
         if (!user) {
-            res.status(401).json({ message: "Not authenticated" });
+            sendError(res, "Not authenticated", "UNAUTHORIZED", 401);
             return;
         }
 
@@ -225,13 +254,15 @@ export const canManageFieldPhoto = async (
 
         if (user.role === "RENTER") {
             if (!photoId) {
-                res.status(400).json({ message: "Photo ID is required" });
+                sendError(res, "Photo ID is required", "VALIDATION_ERROR", 400);
                 return;
             }
 
             const photo = await prisma.fieldPhoto.findUnique({
                 where: { id: photoId },
-                select: { field: { select: { venue: { select: { renterId: true } } } } },
+                select: {
+                    field: { select: { venue: { select: { renterId: true } } } },
+                },
             });
 
             if (photo && photo.field.venue.renterId === user.id) {
@@ -240,7 +271,12 @@ export const canManageFieldPhoto = async (
             }
         }
 
-        res.status(403).json({ message: "Forbidden: You do not own this photo" });
+        sendError(
+            res,
+            "Forbidden: You do not own this photo",
+            "FORBIDDEN",
+            403
+        );
     } catch (error) {
         next(error);
     }
@@ -255,6 +291,6 @@ export const renterOnlyMiddleware = (
     if (user && user.role === "RENTER") {
         next();
     } else {
-        res.status(403).json({ message: "Forbidden: Requires Renter role" });
+        sendError(res, "Forbidden: Requires Renter role", "FORBIDDEN", 403);
     }
 };

@@ -6,6 +6,7 @@ import express, { Express, Request, Response } from "express";
 import { errorMiddleware } from "./middleware/error.middleware";
 import { globalLimiter } from "./middleware/rateLimit.middleware";
 import { logger } from "@/utils/logger";
+import { sendError } from "./utils/response";
 import cookieParser from "cookie-parser";
 // Services
 import { AuthService } from "./auth/auth.service";
@@ -87,18 +88,22 @@ app.use("/", docsRoute.router);
 
 // Middleware
 app.use(helmet());
-app.use(globalLimiter);
+const allowedOrigins =
+    config.NODE_ENV === "production"
+        ? [config.FRONTEND_URL]
+        : [
+              config.FRONTEND_URL,
+              "http://localhost:3001",
+              "http://localhost:3000",
+          ];
 app.use(
     cors({
-        origin: [
-            config.FRONTEND_URL,
-            "http://localhost:3001",
-            "http://localhost:3000",
-        ],
+        origin: allowedOrigins,
         credentials: true,
     })
 );
-app.use(express.json());
+app.use(globalLimiter);
+app.use(express.json({ limit: "1mb" }));
 app.use(cookieParser());
 
 // Composition Root
@@ -173,6 +178,11 @@ app.use("/api", homeRoute.router);
 
 app.get("/", (req: Request, res: Response) => {
     res.send("Welcome to FIELDMAX API! 🚀 — API Documentation: /docs");
+});
+
+// 404 JSON catch-all before global error middleware
+app.use((_req: Request, res: Response) => {
+    sendError(res, "Route not found", "NOT_FOUND", 404);
 });
 
 app.use(errorMiddleware);

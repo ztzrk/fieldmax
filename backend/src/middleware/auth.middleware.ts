@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from "express";
 import prisma from "../db";
+import { sendError } from "../utils/response";
 
 export const authMiddleware = async (
     req: Request,
@@ -9,7 +10,7 @@ export const authMiddleware = async (
     try {
         const sessionId = req.cookies["sessionId"];
         if (!sessionId) {
-            res.status(401).json({ message: "Not authenticated" });
+            sendError(res, "Not authenticated", "UNAUTHORIZED", 401);
             return;
         }
 
@@ -26,15 +27,15 @@ export const authMiddleware = async (
 
         if (!session || session.expiresAt < new Date()) {
             if (session) {
-                await prisma.session.delete({ where: { id: sessionId } });
+                await prisma.session.deleteMany({ where: { id: sessionId } });
             }
-            res.status(401).json({ message: "Session expired or invalid" });
+            sendError(res, "Session expired or invalid", "UNAUTHORIZED", 401);
             return;
         }
 
         req.user = session.user;
         next();
-    } catch (error) {
-        res.status(401).json({ message: "Authentication failed" });
+    } catch {
+        sendError(res, "Authentication failed", "UNAUTHORIZED", 401);
     }
 };

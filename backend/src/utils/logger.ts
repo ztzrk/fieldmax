@@ -1,23 +1,23 @@
 // backend/src/utils/logger.ts
 
 class Logger {
-  public log(message: string, ...args: any[]): void {
+  public log(message: string, ...args: unknown[]): void {
     console.log(`[LOG] ${message}`, ...args);
   }
 
-  public error(message: string, ...args: any[]): void {
+  public error(message: string, ...args: unknown[]): void {
     console.error(`[ERROR] ${message}`, ...args);
   }
 
-  public warn(message: string, ...args: any[]): void {
+  public warn(message: string, ...args: unknown[]): void {
     console.warn(`[WARN] ${message}`, ...args);
   }
 
-  public info(message: string, ...args: any[]): void {
+  public info(message: string, ...args: unknown[]): void {
     console.info(`[INFO] ${message}`, ...args);
   }
 
-  public debug(message: string, ...args: any[]): void {
+  public debug(message: string, ...args: unknown[]): void {
     console.debug(`[DEBUG] ${message}`, ...args);
   }
 }

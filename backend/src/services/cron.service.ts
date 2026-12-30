@@ -113,15 +113,26 @@ export class CronService {
                     );
                 }
 
-                // 3. Auto-prune expired user sessions to maintain a clean database
-                const prunedSessions = await prisma.session.deleteMany({
-                    where: {
-                        expiresAt: { lt: now },
-                    },
-                });
-                if (prunedSessions.count > 0) {
+                // 3. Auto-prune expired sessions, verification tokens, and password reset tokens
+                const [prunedSessions, prunedVerificationTokens, prunedResetTokens] =
+                    await Promise.all([
+                        prisma.session.deleteMany({
+                            where: { expiresAt: { lt: now } },
+                        }),
+                        prisma.verificationToken.deleteMany({
+                            where: { expires: { lt: now } },
+                        }),
+                        prisma.resetToken.deleteMany({
+                            where: { expires: { lt: now } },
+                        }),
+                    ]);
+                if (
+                    prunedSessions.count > 0 ||
+                    prunedVerificationTokens.count > 0 ||
+                    prunedResetTokens.count > 0
+                ) {
                     logger.info(
-                        `[Cron] Pruned ${prunedSessions.count} expired sessions.`,
+                        `[Cron] Pruned ${prunedSessions.count} sessions, ${prunedVerificationTokens.count} verification tokens, and ${prunedResetTokens.count} reset tokens.`
                     );
                 }
 

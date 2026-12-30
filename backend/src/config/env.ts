@@ -1,4 +1,4 @@
-import { cleanEnv, str, port, url, num } from "envalid";
+import { cleanEnv, str, port, url, num, bool } from "envalid";
 import dotenv from "dotenv";
 
 dotenv.config();
@@ -19,6 +19,7 @@ export const config = cleanEnv(process.env, {
     DIRECT_URL: str(),
 
     // Payment Gateway (Midtrans)
+    MIDTRANS_IS_PRODUCTION: bool({ default: false }),
     MIDTRANS_SERVER_KEY: str(),
     MIDTRANS_CLIENT_KEY: str(),
 

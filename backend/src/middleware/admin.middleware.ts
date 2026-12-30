@@ -1,4 +1,5 @@
 import { Response, NextFunction, Request } from "express";
+import { sendError } from "../utils/response";
 
 export const adminOnlyMiddleware = (
     req: Request,
@@ -8,6 +9,6 @@ export const adminOnlyMiddleware = (
     if (req.user && req.user.role === "ADMIN") {
         next();
     } else {
-        res.status(403).json({ message: "Forbidden: Requires Admin role" });
+        sendError(res, "Forbidden: Requires Admin role", "FORBIDDEN", 403);
     }
 };

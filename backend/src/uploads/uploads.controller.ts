@@ -5,6 +5,7 @@ import { FieldsService } from "../fields/fields.service";
 import { ProfileService } from "../profile/profile.service";
 import { asyncHandler } from "../utils/asyncHandler";
 import { sendSuccess, sendError } from "../utils/response";
+import imagekit from "../lib/imagekit";
 
 export class UploadsController {
     constructor(
@@ -58,8 +59,6 @@ export class UploadsController {
                 return sendError(res, "No file uploaded.", "BAD_REQUEST", 400);
             }
 
-            const imagekit = require("../lib/imagekit").default;
-
             const cleanOriginalName = file.originalname
                 .trim()
                 .replace(/\s+/g, "-");
@@ -95,8 +94,6 @@ export class UploadsController {
                 return sendError(res, "No file uploaded.", "BAD_REQUEST", 400);
             }
 
-            const imagekit = require("../lib/imagekit").default;
-
             const cleanOriginalName = file.originalname
                 .trim()
                 .replace(/\s+/g, "-");
@@ -131,8 +128,6 @@ export class UploadsController {
             if (!file) {
                 return sendError(res, "No file uploaded.", "BAD_REQUEST", 400);
             }
-
-            const imagekit = require("../lib/imagekit").default;
 
             const cleanOriginalName = file.originalname
                 .trim()

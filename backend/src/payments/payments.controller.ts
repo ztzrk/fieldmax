@@ -4,6 +4,9 @@ import { config } from "../config/env";
 import { asyncHandler } from "../utils/asyncHandler";
 import { sendSuccess } from "../utils/response";
 
+const UUID_REGEX =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export class PaymentsController {
     constructor(private service: PaymentsService) {}
 
@@ -17,10 +20,15 @@ export class PaymentsController {
 
     public handleRedirect = asyncHandler(
         async (req: Request, res: Response) => {
-            const orderId = req.query.order_id as string;
+            const rawOrderId = req.query.order_id;
+            const orderId =
+                typeof rawOrderId === "string" && UUID_REGEX.test(rawOrderId)
+                    ? rawOrderId
+                    : null;
+            const baseFrontendUrl = config.FRONTEND_URL.replace(/\/$/, "");
             const redirectUrl = orderId
-                ? `${config.FRONTEND_URL}/bookings/${orderId}`
-                : `${config.FRONTEND_URL}/bookings`;
+                ? `${baseFrontendUrl}/bookings/${orderId}`
+                : `${baseFrontendUrl}/bookings`;
             res.redirect(redirectUrl);
         }
     );

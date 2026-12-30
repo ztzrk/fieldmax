@@ -5,6 +5,24 @@ import { config } from "../config/env";
 import { UnauthorizedError, ValidationError } from "../utils/errors";
 import { logger } from "../utils/logger";
 
+function isSignatureValid(expectedHex: string, receivedHex: string): boolean {
+    const expectedBuf = Buffer.from(expectedHex, "utf8");
+    const receivedBuf = Buffer.from(receivedHex, "utf8");
+    if (expectedBuf.length !== receivedBuf.length) {
+        return false;
+    }
+    return crypto.timingSafeEqual(expectedBuf, receivedBuf);
+}
+
+interface MidtransNotificationPayload {
+    order_id?: unknown;
+    status_code?: unknown;
+    gross_amount?: unknown;
+    signature_key?: unknown;
+    transaction_status?: unknown;
+    fraud_status?: unknown;
+}
+
 export class PaymentsService {
     private bookingsService: BookingsService;
 
@@ -12,27 +30,34 @@ export class PaymentsService {
         this.bookingsService = bookingsService;
     }
 
-    public async handleMidtransNotification(notification: any) {
+    public async handleMidtransNotification(notification: unknown) {
         if (!notification || typeof notification !== "object") {
             throw new ValidationError("Invalid Midtrans notification payload.");
         }
 
-        const orderId = notification.order_id;
-        const statusCode = notification.status_code;
-        const grossAmount = notification.gross_amount;
-        const signatureKey = notification.signature_key;
-        const transactionStatus = notification.transaction_status;
-        const fraudStatus = notification.fraud_status;
+        const payload = notification as MidtransNotificationPayload;
+        const orderId = payload.order_id;
+        const statusCode = payload.status_code;
+        const grossAmount = payload.gross_amount;
+        const signatureKey = payload.signature_key;
+        const transactionStatus = payload.transaction_status;
+        const fraudStatus = payload.fraud_status;
 
-        if (!orderId || typeof orderId !== "string" || !statusCode || grossAmount === undefined || grossAmount === null) {
+        if (
+            !orderId ||
+            typeof orderId !== "string" ||
+            !statusCode ||
+            grossAmount === undefined ||
+            grossAmount === null
+        ) {
             logger.warn(
-                `[Payment Notification] Missing required notification fields for order ${orderId}`
+                `[Payment Notification] Missing required notification fields for order ${String(orderId)}`
             );
             throw new ValidationError("Missing required Midtrans notification fields.");
         }
 
-        // 1. Mandatory verification of Midtrans SHA-512 signature key
-        if (!signatureKey) {
+        // 1. Mandatory verification of Midtrans SHA-512 signature key (constant-time)
+        if (!signatureKey || typeof signatureKey !== "string") {
             logger.warn(
                 `[Payment Notification] Missing signature key for order ${orderId}`
             );
@@ -46,7 +71,7 @@ export class PaymentsService {
             )
             .digest("hex");
 
-        if (hash !== signatureKey) {
+        if (!isSignatureValid(hash, signatureKey)) {
             logger.warn(
                 `[Payment Notification] Invalid signature for order ${orderId}`
             );

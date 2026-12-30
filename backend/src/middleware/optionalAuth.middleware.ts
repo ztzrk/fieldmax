@@ -25,7 +25,7 @@ export const optionalAuthMiddleware = async (
         if (!session || session.expiresAt < new Date()) {
             // Invalid session, treat as guest (or optional: clear cookie)
             if (session) {
-                await prisma.session.delete({ where: { id: sessionId } });
+                await prisma.session.deleteMany({ where: { id: sessionId } });
             }
             // Do NOT return 401, just proceed without user
             next();
